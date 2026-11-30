@@ -183,6 +183,8 @@ export async function runSelftest() {
       const total = allActors().length;
       $('#actors-chips [data-tag]').click();
       assert(await until(() => !$('#actors-meta').textContent.includes('調べています'), 60000), 'タグの絞り込みが終わらない');
+      // 通信に失敗すると（otokoki への連続アクセスで断られたときなど）チップが外れて全員の表示に戻る。その場合は確かめられないので省く
+      if (!$('#actors-chips [data-tag].on')) return '通信できなかったのでタグの絞り込みは省略';
       const n = +$('#actors-meta span').textContent.replace(/[^\d]/g, '');
       assert(n > 0 && n < total, `タグで ${n} 人（全 ${total} 人）`);
       $('#actors-chips [data-reset]').click();

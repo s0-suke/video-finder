@@ -6,9 +6,16 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.20.0';
+export const VERSION = '1.20.1';
 
 export const CHANGELOG = [
+  {
+    version: '1.20.1',
+    date: '2026-12-01',
+    items: [
+      '動画の詳細を閉じたとき、再生しなかった動画でも必ずミニプレイヤー（タブバーの上の帯）に残るようにした。帯をタップするとその詳細に戻り、×で消える',
+    ],
+  },
   {
     version: '1.20.0',
     date: '2026-11-23',

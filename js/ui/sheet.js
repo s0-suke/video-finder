@@ -2,7 +2,7 @@
 // 開いたときに履歴を 1 つ積むので、iPhone の戻るスワイプ / 戻るボタンで閉じられる
 //
 // ミニプレイヤー
-//   再生中の詳細シートを閉じる（下スワイプ・外側のタップ・戻る操作）と、閉じずにタブバーの上の小さな帯に縮める。
+//   動画の詳細シートを閉じる（下スワイプ・外側のタップ・戻る操作）と、再生の有無に関わらず、閉じずにタブバーの上の小さな帯に縮める。
 //   iframe は DOM 上で動かすと読み込み直しになるので、シートの要素ごと縮めて（id を #mini に変え）、
 //   以降のシート用に空の #sheet を新しく作る。帯をタップすると、その要素を #sheet に戻して全体表示に戻す。
 
@@ -40,8 +40,8 @@ function show(el) {
   document.body.style.overflow = 'hidden';
 }
 
-// 再生中のプレイヤーがあるシートは、閉じずにミニプレイヤーにする
-const playing = (el) => !!el.querySelector('.player-on iframe');
+// 動画の詳細のシートは、再生の有無に関わらず、閉じずにミニプレイヤー（タブバーの上の小さな帯）にする。絞り込みなどのシートは、そのまま閉じる
+const isDetail = (el) => !!el.querySelector('.detail');
 
 // 履歴を戻さずに閉じる（画面の切り替え時など、別の遷移の途中で使う）
 export function hide() {
@@ -56,7 +56,7 @@ export function hide() {
   document.body.style.overflow = '';
   if (onClose) { onClose(); onClose = null; }
   emit('sheetclose');
-  if (playing(el)) return minimize(el);
+  if (isDetail(el)) return minimize(el);
   // 閉じるアニメーションの後に中身を消す
   setTimeout(() => { if (!el.classList.contains('open') && !el.classList.contains('mini')) el.innerHTML = ''; }, 300);
 }
@@ -110,7 +110,7 @@ function placeMini() {
 
 export function closeMini() {
   if (!mini) return;
-  mini.remove(); // iframe ごと消して再生を止める
+  mini.remove(); // 再生中なら、iframe ごと消して再生を止める
   mini = null;
   document.body.classList.remove('has-mini');
   emit('mini');
