@@ -10,7 +10,7 @@ h1 { font-size: 30px; margin: 0 0 14px; font-weight: 500; }
 #pair { padding: 40px 56px; } /* 端が切れる TV でも収まるよう、上下 5%・左右 5% ほど空ける */
 .lead { font-size: 18px; line-height: 1.7; max-width: 760px; color: var(--muted); }
 .code { font-size: 88px; letter-spacing: 14px; font-weight: 500; font-variant-numeric: tabular-nums; margin: 28px 0; color: var(--text); }
-.btn { font-size: 13px; font-weight: 500; padding: 7px 18px; border-radius: 999px; border: 0; background: var(--surface); color: var(--text); transition: transform .12s ease-out; }
+.btn { font-size: 13px; font-weight: 500; padding: 7px 18px; border-radius: 999px; border: 0; background: rgba(40,42,46,.82); color: var(--text); transition: transform .12s ease-out; }
 .btn:focus { outline: none; background: #fff; color: #111; transform: scale(1.06); }
 
 /* ---- 一覧（ヒーロー＋横並びの列） ---- */
