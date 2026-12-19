@@ -1,8 +1,9 @@
 /* テレビ（1920×1080 前後、WebView）向け。影・ぼかしは使わない（安い機種の GPU が弱い）。動きは transform・opacity の短いものだけ */
 :root { --bg: #0e0e10; --surface: #18181b; --text: #ececf1; --muted: #9a9aa6; --accent: #8b7cf6; }
 * { box-sizing: border-box; }
-html, body { margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, sans-serif; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font-family: "Noto Sans JP", system-ui, sans-serif; }
 body { overflow: hidden; }
+button, input { font-family: inherit; } /* ボタンは既定で文字の種類を受け継がないため */
 [hidden] { display: none !important; }
 h1 { font-size: 34px; margin: 0 0 16px; font-weight: 700; }
 .muted { color: var(--muted); font-weight: 400; }
@@ -21,7 +22,7 @@ h1 { font-size: 34px; margin: 0 0 16px; font-weight: 700; }
   background: linear-gradient(90deg, var(--bg) 32%, rgba(14,14,16,.85) 46%, rgba(14,14,16,0) 75%),
               linear-gradient(0deg, var(--bg) 0%, rgba(14,14,16,0) 45%); }
 .top { position: absolute; left: 48px; right: 48px; top: 24px; display: flex; align-items: center; justify-content: space-between; }
-.logo { font-size: 20px; font-weight: 800; letter-spacing: .5px; color: var(--accent); }
+.logo { font-size: 20px; font-weight: 700; letter-spacing: .5px; color: var(--accent); }
 .logo .muted { font-size: 14px; font-weight: 400; margin-left: 10px; letter-spacing: 0; }
 .actions { display: flex; gap: 10px; }
 .hero-body { position: absolute; left: 48px; bottom: 34px; width: 44%; }
