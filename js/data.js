@@ -9,6 +9,7 @@ import * as db from './db.js';
 import { buildStudioTree } from './studios.js';
 import { studioKey, isNoiseTag, studioCandidates, studioRank, chooseStudio, extractCode, isCodeForm, groupKey, isCodeTag, normalizeCode, codesOf, titleKeyOf, titleSimilarity, clusterPosts, releaseTitleKey, plausibleRelease, stripCode, safeUrl } from './matching.js';
 import { buildEstimateIndex, estimateRelease } from './release-estimate.js';
+import { IS_TV, TV_MAX_POSTS } from './tv.js';
 
 // 投稿ごとに覚えておく、統合・スタジオ・検索の材料（rebuild のたびに 6 万件分を作り直さないため）。
 // 投稿の中身（タイトル・品番・タグ・スタジオ）を書き換えたときは forgetPost で消す（収集で取り直した投稿は別のオブジェクトになる）。
@@ -143,8 +144,31 @@ export const on = (type, fn) => events.addEventListener(type, (e) => fn(e.detail
 const MIGRATE_KEY = 'postsMigrated';
 const MIGRATE_VERSION = 2;
 
+// テレビ専用: 全件取得済みの重いデータを、一度だけ捨てて取り直す（新しい側だけ。crawler.js の TV_MAX_PAGE）。
+// その後も投稿が上限（TV_MAX_POSTS）を超えたら、古い順に捨てる
+async function liteForTv() {
+  if (!(await db.kvGet('tvLite', false))) {
+    await db.clear('posts');
+    await db.clear('terms');
+    for (const s of state.sites) {
+      Object.assign(s, { count: 0, backfillDone: false, backfillPage: 1, status: null, error: false, lastRun: null, progress: null });
+      await saveSite(s);
+    }
+    await db.kvSet('lastCollect', 0);
+    await db.kvSet('tvLite', true);
+  }
+}
+
+async function trimForTv() {
+  if (state.posts.size <= TV_MAX_POSTS) return;
+  const old = [...state.posts.values()].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)).slice(TV_MAX_POSTS).map((p) => p.key);
+  for (const k of old) state.posts.delete(k);
+  await db.deleteKeys('posts', old);
+}
+
 export async function loadAll() {
   state.sites = await db.getAll('sites');
+  if (IS_TV) await liteForTv();
   // 移行は版ごとに一度だけ（毎回の起動で 6 万件を判定し直さない）
   const migrate = (await db.kvGet(MIGRATE_KEY, 0)) < MIGRATE_VERSION;
   const fixed = [];
@@ -154,6 +178,7 @@ export async function loadAll() {
   }
   if (fixed.length) await db.putAll('posts', fixed);
   if (migrate) await db.kvSet(MIGRATE_KEY, MIGRATE_VERSION);
+  if (IS_TV) await trimForTv();
 }
 
 // 分割番号の付いていない品番（GDSR-002。GDSR-002-1 や COCO566-02 は対象外）

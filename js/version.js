@@ -6,9 +6,16 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.20.1';
+export const VERSION = '1.21.0';
 
 export const CHANGELOG = [
+  {
+    version: '1.21.0',
+    date: '2026-12-20',
+    items: [
+      'Google TV のアプリで開いたときだけ、軽く動くようにした。各サイトの新しい側（約 1,000 件ずつ）だけを持ち、古い分は取らない（起動が約 20 秒かかっていたのを短縮）。iPhone・PC の動きは変わらない',
+    ],
+  },
   {
     version: '1.20.1',
     date: '2026-12-01',

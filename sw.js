@@ -16,6 +16,7 @@ const SHELL = [
   './css/details.css',
   './js/main.js',
   './js/util.js',
+  './js/tv.js',
   './js/db.js',
   './js/wp.js',
   './js/matching.js',

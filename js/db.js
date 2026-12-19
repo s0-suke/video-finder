@@ -71,6 +71,18 @@ export function putAll(name, rows) {
   });
 }
 
+/** 複数のキーを 1 回の保存で消す */
+export function deleteKeys(name, keys) {
+  return new Promise((resolve, reject) => {
+    const t = db.transaction(name, 'readwrite');
+    const s = t.objectStore(name);
+    for (const k of keys) s.delete(k);
+    t.oncomplete = resolve;
+    t.onerror = () => reject(t.error);
+    t.onabort = () => reject(t.error || new Error('削除が中断されました'));
+  });
+}
+
 export async function deleteByIndex(name, index, value) {
   const s = store(name, 'readwrite');
   const keys = await req(s.index(index).getAllKeys(value));

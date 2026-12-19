@@ -8,6 +8,7 @@ import * as db from './db.js';
 import { state, emit, rebuild, rebuildAsync, saveSite, forgetPost, DEFAULT_SITES } from './data.js';
 import { wpGet } from './wp.js';
 import { sleep, decodeEntities } from './util.js';
+import { IS_TV, TV_MAX_PAGE } from './tv.js';
 import { extractCode, stripCode, groupKey, pickStudio, safeUrl } from './matching.js';
 
 const PER_PAGE = 100;
@@ -134,7 +135,8 @@ async function crawlPages(site, start, { stopWhenKnown, track, maxPage = Infinit
   while (page <= Math.min(total, maxPage)) {
     site.status = `収集中 ${page}/${total} ページ`;
     // 全件取得の進み具合（差分パスで 1 ページ目に戻っても、バナーの % が跳ねないよう大きいほうを使う）
-    site.progress = { page: Math.max(page, site.backfillDone ? 0 : site.backfillPage || 0), total };
+    // テレビは新しい側の TV_MAX_PAGE ページまでしか取らないので、% の分母もそこまでにする
+    site.progress = { page: Math.max(page, site.backfillDone ? 0 : site.backfillPage || 0), total: IS_TV ? Math.min(total, maxPage) : total };
     emit('progress');
     const { data, totalPages } = await wpGet(site.url, 'posts', {
       per_page: PER_PAGE, page, _fields: 'id,date,link,title,featured_media,tags,categories',
@@ -173,9 +175,10 @@ async function crawlSite(site, { full = false } = {}) {
       await saveSite(site);
       return emit('progress');
     }
-    await crawlPages(site, 1, { stopWhenKnown: !full, track, gen });
+    const maxPage = IS_TV ? TV_MAX_PAGE : Infinity; // テレビは新しい側だけ（tv.js）
+    await crawlPages(site, 1, { stopWhenKnown: !full, track, maxPage, gen });
     if (!full && !site.backfillDone) {
-      await crawlPages(site, site.backfillPage || 1, { stopWhenKnown: false, track, gen });
+      await crawlPages(site, site.backfillPage || 1, { stopWhenKnown: false, track, maxPage, gen });
     }
     checkAlive(site, gen);
     site.backfillDone = true;
