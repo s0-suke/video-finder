@@ -102,17 +102,120 @@ async function load(secret) {
   return Object.values(doc.items).sort((a, b) => b.addedAt - a.addedAt);
 }
 
-function render() {
-  $('count').textContent = items.length ? `${items.length} 件` : '';
-  const grid = $('grid');
-  grid.innerHTML = items.map((r, i) => `
-    <button class="card" data-i="${i}">
-      ${r.thumb ? `<img class="thumb" src="${esc(safeUrl(r.thumb) || '')}" loading="lazy" alt="">` : '<div class="thumb"></div>'}
-      <div class="t">${esc(r.title || r.code || '（無題）')}</div>
-      <div class="c">${esc([r.code, r.studio].filter(Boolean).join(' · '))}</div>
-    </button>`).join('');
-  if (!items.length) $('list-state').textContent = 'お気に入りがまだありません。iPhone でお気に入りに追加すると、ここに出ます。';
+// 一覧は今どきのテレビアプリの形: 上にフォーカス中の動画の大きな紹介（ヒーロー）、下に横並びの列。
+// 列は「続きから見る」「最近お気に入りに追加」、スタジオごと、「その他」。
+// フォーカスは自前で動かす（列 r と列内の位置 c）。列は縦に、カードは横に transform で送る（スクロールは使わない）
+let rows = [];                 // [{ id, title, list: [row] }]
+const cur = { r: 0, c: 0 };    // フォーカス中の列・位置
+const colMem = new Map();      // 列 id -> 最後にいた位置（列を行き来しても戻る）
+let resume = {};               // アプリが渡す「続きから」: key -> { p: 位置ms, d: 長さms, t: 最後に見た時刻 }
+
+const isStudio = (s) => s && !/^[\d\s-]+$/.test(s);
+const fmtDate = (t) => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; };
+const fmtTime = (ms) => {
+  const t = Math.floor(ms / 1000), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60;
+  return h ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${m}:${String(s).padStart(2, '0')}`;
+};
+
+function buildRows() {
+  const out = [];
+  const byKey = new Map(items.map((r) => [r.key, r]));
+  const cont = Object.entries(resume).filter(([k]) => byKey.has(k)).sort((a, b) => b[1].t - a[1].t).map(([k]) => byKey.get(k));
+  if (cont.length) out.push({ id: 'resume', title: '続きから見る', list: cont });
+  out.push({ id: 'new', title: '最近お気に入りに追加', list: items.slice(0, 20) });
+  const groups = new Map();
+  for (const r of items) {
+    const s = isStudio(r.studio) ? r.studio : '';
+    if (!groups.has(s)) groups.set(s, []);
+    groups.get(s).push(r);
+  }
+  const other = [];
+  for (const [s, list] of [...groups].sort((a, b) => b[1].length - a[1].length)) {
+    if (s && list.length >= 2) out.push({ id: 's:' + s, title: s, list });
+    else other.push(...list);
+  }
+  if (other.length) out.push({ id: 'other', title: 'その他', list: other });
+  return out;
 }
+
+function cardHtml(r, ri, ci) {
+  const rs = resume[r.key];
+  const pct = rs && rs.d > 0 ? Math.min(100, Math.round((rs.p / rs.d) * 100)) : 0;
+  return `<button class="card" tabindex="-1" data-r="${ri}" data-c="${ci}">
+      <div class="thumb">${r.thumb ? `<img src="${esc(safeUrl(r.thumb) || '')}" loading="lazy" alt="">` : ''}${pct ? `<i class="prog"><b style="width:${pct}%"></b></i>` : ''}</div>
+      <div class="t">${esc(r.title || r.code || '（無題）')}</div>
+    </button>`;
+}
+
+function render() {
+  $('count').textContent = items.length ? `お気に入り ${items.length} 件` : '';
+  const keepKey = rows[cur.r]?.list[cur.c]?.key;
+  const keepRow = rows[cur.r]?.id;
+  rows = buildRows();
+  $('rows-inner').innerHTML = rows.map((row, ri) => `
+    <section class="row" data-r="${ri}">
+      <h3>${esc(row.title)} <span class="muted">${row.list.length}</span></h3>
+      <div class="track">${row.list.map((r, ci) => cardHtml(r, ri, ci)).join('')}</div>
+    </section>`).join('');
+  $('list-state').textContent = items.length ? '' : 'お気に入りがまだありません。iPhone でお気に入りに追加すると、ここに出ます。';
+  // 前にいた列・動画にできるだけ戻す
+  const r = Math.max(0, rows.findIndex((x) => x.id === keepRow));
+  let c = rows[r] ? rows[r].list.findIndex((x) => x.key === keepKey) : -1;
+  if (c < 0) c = Math.min(colMem.get(rows[r]?.id) || 0, (rows[r]?.list.length || 1) - 1);
+  cur.r = r; cur.c = Math.max(0, c);
+}
+
+const cardAt = (r, c) => $('rows-inner').querySelector(`.card[data-r="${r}"][data-c="${c}"]`);
+
+function focusAt(r, c) {
+  if (!rows.length || !items.length) { $('reload').focus(); return; }
+  r = Math.max(0, Math.min(rows.length - 1, r));
+  c = Math.max(0, Math.min(rows[r].list.length - 1, c));
+  cur.r = r; cur.c = c;
+  colMem.set(rows[r].id, c);
+  const card = cardAt(r, c);
+  if (!card) return;
+  card.focus({ preventScroll: true });
+  // 縦: フォーカス中の列を一番上に。横: フォーカス中のカードを左端に（右端を越えて送らない）
+  const rowEl = card.closest('.row');
+  $('rows-inner').style.transform = `translateY(${-rowEl.offsetTop}px)`;
+  const track = rowEl.querySelector('.track');
+  const pad = track.firstElementChild.offsetLeft;
+  const max = Math.max(0, track.scrollWidth - rowEl.clientWidth);
+  track.style.transform = `translateX(${-Math.min(max, card.offsetLeft - pad)}px)`;
+  setHero(rows[r].list[c]);
+}
+const focusCard = () => focusAt(cur.r, cur.c);
+
+let heroTimer = 0;
+function setHero(r) {
+  clearTimeout(heroTimer);
+  // 方向キーを押し続けたときに毎回大きな画像を読まないよう、少し止まってから替える
+  heroTimer = setTimeout(() => {
+    const img = $('hero-img');
+    const src = (r && r.thumb && safeUrl(r.thumb)) || '';
+    if (img.dataset.src !== src) {
+      img.dataset.src = src;
+      img.classList.remove('on');
+      if (src) { img.onload = () => img.classList.add('on'); img.src = src; } else img.removeAttribute('src');
+    }
+    $('hero-title').textContent = r ? (r.title || r.code || '') : '';
+    $('hero-meta').textContent = r ? [r.code, isStudio(r.studio) ? r.studio : ''].filter(Boolean).join('　·　') : '';
+    const rs = r && resume[r.key];
+    $('hero-sub').textContent = !r ? '' : rs && rs.d > 0
+      ? `▶ 続きから再生　${fmtTime(rs.p)} / ${fmtTime(rs.d)}`
+      : `${fmtDate(r.addedAt)} にお気に入りに追加`;
+  }, 120);
+}
+
+// アプリ（PlayerActivity）が覚えている「続きから」を受け取る（アプリ 0.7 以降が、起動時と再生画面から戻ったときに呼ぶ）
+window.vfSetResume = (map) => {
+  resume = map && typeof map === 'object' ? map : {};
+  if ($('list').hidden) return;
+  const onCard = document.activeElement?.classList.contains('card');
+  render();
+  if (onCard && $('player').hidden) focusCard();
+};
 
 async function refresh() {
   const secret = localStorage.getItem(LS_SECRET);
@@ -124,18 +227,11 @@ async function refresh() {
     const onCard = wasEmpty || !document.activeElement || document.activeElement === document.body || document.activeElement.classList.contains('card');
     items = await load(secret);
     localStorage.setItem(LS_CACHE, JSON.stringify(items));
-    $('list-state').textContent = '';
     render();
-    if (onCard && $('player').hidden) focusCard(Math.max(0, items.findIndex((r) => r.key === lastKey)));
+    if (onCard && $('player').hidden) focusCard();
   } catch (err) {
     $('list-state').textContent = err.message || '読み込めませんでした';
   }
-}
-
-function focusCard(i) {
-  const cards = $('grid').querySelectorAll('.card');
-  const el = cards[Math.max(0, Math.min(cards.length - 1, i))];
-  (el || $('reload')).focus();
 }
 
 function showList() {
@@ -143,41 +239,37 @@ function showList() {
   $('list').hidden = false;
   try { items = JSON.parse(localStorage.getItem(LS_CACHE) || '[]'); } catch { items = []; }
   render();
-  focusCard(0);
+  focusAt(0, 0);
+  tellNative({ t: 'resume' }); // アプリに「続きから見る」の位置を教えてもらう
   refresh();
 }
 
-// 方向キー: カードの格子を自前で動かす（WebView の自動移動は大きな格子で飛びやすい）
-function cols() {
-  const cards = $('grid').querySelectorAll('.card');
-  if (cards.length < 2) return 1;
-  const top = cards[0].offsetTop;
-  let n = 0;
-  for (const c of cards) { if (c.offsetTop !== top) break; n++; }
-  return n || 1;
-}
-
 document.addEventListener('keydown', (e) => {
-  if (!$('player').hidden) return;
+  if (!$('player').hidden || $('list').hidden) return;
+  const dir = { ArrowLeft: 'l', ArrowRight: 'r', ArrowUp: 'u', ArrowDown: 'd' }[e.key];
+  if (!dir) return;
+  e.preventDefault();
   const a = document.activeElement;
   if (!a || !a.classList.contains('card')) {
-    if (e.key === 'ArrowDown' && !$('list').hidden) { e.preventDefault(); focusCard(0); }
+    // 上のボタン（更新・接続を解除）
+    const btns = [$('reload'), $('unpair')];
+    const i = btns.indexOf(a);
+    if (dir === 'l' && i > 0) btns[i - 1].focus();
+    else if (dir === 'r' && i >= 0 && i < btns.length - 1) btns[i + 1].focus();
+    else if (dir === 'd' || i < 0) focusCard();
     return;
   }
-  const i = +a.dataset.i, n = cols();
-  const move = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -n, ArrowDown: n }[e.key];
-  if (move === undefined) return;
-  e.preventDefault();
-  const j = i + move;
-  if (j < 0) { $('reload').focus(); return; }
-  if (j < items.length) focusCard(j);
-  const f = document.activeElement;
-  if (f && f.classList.contains('card')) f.scrollIntoView({ block: 'nearest' });
+  if (dir === 'l') focusAt(cur.r, cur.c - 1);
+  else if (dir === 'r') focusAt(cur.r, cur.c + 1);
+  else if (dir === 'u') { if (cur.r === 0) $('reload').focus(); else focusAt(cur.r - 1, colMem.get(rows[cur.r - 1].id) || 0); }
+  else if (cur.r < rows.length - 1) focusAt(cur.r + 1, colMem.get(rows[cur.r + 1].id) || 0);
 });
 
-$('grid').addEventListener('click', (e) => {
+$('rows-inner').addEventListener('click', (e) => {
   const card = e.target.closest('.card');
-  if (card) openPlayer(items[+card.dataset.i], card);
+  if (!card) return;
+  focusAt(+card.dataset.r, +card.dataset.c);
+  openPlayer(rows[cur.r].list[cur.c], card);
 });
 $('reload').onclick = refresh;
 $('unpair').onclick = () => {
@@ -288,7 +380,7 @@ function closePlayer() {
   setPlaying(false);
   $('frame').innerHTML = '';
   $('bar').innerHTML = '';
-  if (lastFocus && lastFocus.isConnected) lastFocus.focus(); else focusCard(0);
+  focusCard(); // 開く前にいたカードへ戻る
 }
 
 addEventListener('popstate', () => { if (!$('player').hidden) closePlayer(); });

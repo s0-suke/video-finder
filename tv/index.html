@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>Video Finder TV</title>
-<link rel="stylesheet" href="style.css?v=8">
-<script type="module" src="app.js?v=8"></script>
+<link rel="stylesheet" href="style.css?v=9">
+<script type="module" src="app.js?v=9"></script>
 </head>
 <body>
 <main id="pair" hidden>
@@ -16,15 +16,24 @@
   <p class="muted" id="pair-state">待っています…</p>
 </main>
 <main id="list" hidden>
-  <header>
-    <h1>お気に入り <span class="muted" id="count"></span></h1>
-    <div class="actions">
-      <button id="reload" class="btn">更新</button>
-      <button id="unpair" class="btn">接続を解除</button>
+  <section class="hero">
+    <img class="hero-img" id="hero-img" alt="">
+    <div class="hero-shade"></div>
+    <header class="top">
+      <div class="logo">Video Finder <span class="muted" id="count"></span></div>
+      <div class="actions">
+        <button id="reload" class="btn">更新</button>
+        <button id="unpair" class="btn">接続を解除</button>
+      </div>
+    </header>
+    <div class="hero-body">
+      <div class="hero-meta" id="hero-meta"></div>
+      <h2 class="hero-title" id="hero-title"></h2>
+      <div class="hero-sub" id="hero-sub"></div>
     </div>
-  </header>
-  <p class="muted" id="list-state"></p>
-  <div class="grid" id="grid"></div>
+  </section>
+  <p class="muted state" id="list-state"></p>
+  <div class="rows"><div class="rows-inner" id="rows-inner"></div></div>
 </main>
 <div id="player" hidden>
   <div class="frame" id="frame"></div>

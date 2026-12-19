@@ -1,24 +1,51 @@
-/* テレビ（1920×1080 前後、WebView）向け。影・ぼかし・アニメーションは使わない（安い機種の GPU が弱い） */
+/* テレビ（1920×1080 前後、WebView）向け。影・ぼかしは使わない（安い機種の GPU が弱い）。動きは transform・opacity の短いものだけ */
 :root { --bg: #0e0e10; --surface: #18181b; --text: #ececf1; --muted: #9a9aa6; --accent: #8b7cf6; }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, sans-serif; }
-body { padding: 40px 56px; } /* 端が切れる TV でも収まるよう、上下 5%・左右 5% ほど空ける */
+body { overflow: hidden; }
 [hidden] { display: none !important; }
 h1 { font-size: 34px; margin: 0 0 16px; font-weight: 700; }
 .muted { color: var(--muted); font-weight: 400; }
+#pair { padding: 40px 56px; } /* 端が切れる TV でも収まるよう、上下 5%・左右 5% ほど空ける */
 .lead { font-size: 24px; line-height: 1.6; max-width: 1100px; }
 .code { font-size: 120px; letter-spacing: 16px; font-weight: 700; font-variant-numeric: tabular-nums; margin: 32px 0; color: var(--accent); }
-header { display: flex; align-items: center; justify-content: space-between; }
-.actions { display: flex; gap: 16px; }
-.btn { font-size: 22px; padding: 10px 24px; border-radius: 10px; border: 2px solid #34343c; background: var(--surface); color: var(--text); }
-.btn:focus { outline: none; border-color: var(--accent); background: var(--accent); color: #fff; }
-.grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 24px; margin-top: 16px; }
-.card { display: block; text-align: left; padding: 0; border: 4px solid transparent; border-radius: 12px; background: var(--surface); color: var(--text); overflow: hidden; transform: scale(1); }
-.card:focus { outline: none; border-color: var(--accent); transform: scale(1.06); }
-.card .thumb { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; background: #222; }
-.card .t { font-size: 18px; line-height: 1.35; margin: 8px 10px 6px; height: 2.7em; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.card .c { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.card .c { font-size: 15px; color: var(--muted); padding: 0 10px 10px; }
+.btn { font-size: 15px; padding: 6px 16px; border-radius: 8px; border: 2px solid rgba(255,255,255,.18); background: rgba(24,24,27,.7); color: var(--text); }
+.btn:focus { outline: none; border-color: #fff; background: #fff; color: #000; }
+
+/* ---- 一覧（ヒーロー＋横並びの列） ---- */
+#list { position: fixed; inset: 0; }
+.hero { position: absolute; left: 0; right: 0; top: 0; height: 300px; overflow: hidden; }
+.hero-img { position: absolute; right: 0; top: 0; width: 68%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .25s; }
+.hero-img.on { opacity: 1; }
+.hero-shade { position: absolute; inset: 0;
+  background: linear-gradient(90deg, var(--bg) 32%, rgba(14,14,16,.85) 46%, rgba(14,14,16,0) 75%),
+              linear-gradient(0deg, var(--bg) 0%, rgba(14,14,16,0) 45%); }
+.top { position: absolute; left: 48px; right: 48px; top: 24px; display: flex; align-items: center; justify-content: space-between; }
+.logo { font-size: 20px; font-weight: 800; letter-spacing: .5px; color: var(--accent); }
+.logo .muted { font-size: 14px; font-weight: 400; margin-left: 10px; letter-spacing: 0; }
+.actions { display: flex; gap: 10px; }
+.hero-body { position: absolute; left: 48px; bottom: 34px; width: 44%; }
+.hero-meta { font-size: 14px; color: var(--muted); margin-bottom: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hero-title { font-size: 26px; line-height: 1.3; margin: 0 0 10px; font-weight: 700; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.hero-sub { font-size: 14px; color: #d6d6de; }
+.state { position: absolute; left: 48px; top: 300px; font-size: 16px; margin: 0; }
+.rows { position: absolute; left: 0; right: 0; top: 278px; bottom: 0; overflow: hidden; }
+.rows-inner { transition: transform .18s ease-out; }
+.row { overflow: hidden; padding: 0 0 6px; }
+.row h3 { font-size: 17px; font-weight: 700; margin: 6px 48px 4px; }
+.row h3 .muted { font-size: 13px; margin-left: 6px; }
+.track { display: flex; gap: 14px; padding: 8px 48px 4px; width: max-content; transition: transform .18s ease-out; }
+.card { flex: 0 0 196px; display: block; text-align: left; padding: 0; border: 0; background: none; color: var(--text); }
+.card .thumb { position: relative; width: 196px; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; background: #222; border: 3px solid transparent; }
+.card .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.card .t { font-size: 13px; line-height: 1.35; margin: 6px 2px 0; height: 2.7em; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; color: var(--muted); }
+.card:focus { outline: none; }
+.card:focus .thumb { border-color: #fff; transform: scale(1.06); }
+.card:focus .t { color: var(--text); }
+.card .thumb { transition: transform .12s ease-out; }
+.card .prog { position: absolute; left: 8px; right: 8px; bottom: 7px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.3); }
+.card .prog b { display: block; height: 100%; border-radius: 2px; background: #e50914; background: var(--accent); }
+
 #player { position: fixed; inset: 0; background: #000; z-index: 10; }
 #player .frame, #player iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 #player .bar { position: absolute; left: 56px; bottom: 32px; display: flex; gap: 12px; }
