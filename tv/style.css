@@ -27,5 +27,5 @@ header { display: flex; align-items: center; justify-content: space-between; }
 body.player-open { overflow: hidden; } /* 再生中に後ろの一覧が方向キーでスクロールしないように */
 /* アプリが動画を拾うまで iframe（広告やサイトの UI）を見せない */
 #player .wait { display: none; }
-#player.waiting .wait { display: flex; }
+#player.waiting .wait { display: flex; pointer-events: none; } /* アプリが押す中央のタップを iframe に通す */
 #player.waiting iframe { opacity: 0; }
