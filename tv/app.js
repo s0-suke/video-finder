@@ -3,7 +3,9 @@
 // - iPhone の PWA が同期サーバーに預けたお気に入り（暗号化済み）を、同期コードで読んで並べるだけ。収集はしない。
 // - 同期コードは iPhone から受け取る: この画面に出す 8 桁の数字を iPhone で入力すると、サーバー経由で届く。
 // - 再生は、お気に入りの行に入っている掲載元（WordPress）から本文を取り、埋め込みプレイヤーを画面いっぱいに開く。
-// - 操作は方向キーと決定・戻るだけ。戻るは history（pushState）で受ける（アプリの戻るは WebView の goBack）。
+// - 操作は方向キーと決定・戻るだけ。アプリの戻るキーは window.vfBack を呼ぶ（ブラウザでは history の戻るで閉じる）。
+// - アプリ 0.6 以降はネイティブ再生: iframe を隠したまま読み込み、アプリがプレイヤーの動画（.m3u8）を拾えたら
+//   アプリの再生画面で流す（window.vfNative に watch を送る）。数秒で拾えなければ iframe をそのまま見せる。
 
 import { SYNC_URL, newPairCode, normalizeSecret, docIdOf, keyOf, decryptDoc } from '../js/sync-core.js';
 import { scriptPlayerOf } from '../js/embed-core.js';
@@ -19,6 +21,45 @@ const safeUrl = (u, base) => {
 let items = [];
 let lastFocus = null;
 let lastKey = '';
+let curRow = null;
+
+// ---- アプリ（ネイティブ再生）とのやり取り ----
+// window.vfNative はアプリが GitHub Pages のこの画面にだけ用意する連絡口（ブラウザで開いたときは無い）
+const NATIVE_WAIT_MS = 8000;
+let nativeTimer = 0;
+const tellNative = (o) => { try { window.vfNative?.postMessage(JSON.stringify(o)); } catch { /* 古いアプリ */ } };
+
+// iframe を隠して「準備中」を出し、アプリに動画を拾ってもらう。拾えなければ iframe を見せる
+function watchNative() {
+  if (!window.vfNative || webOnly) return false;
+  clearTimeout(nativeTimer);
+  $('player').classList.add('waiting');
+  document.title = 'Video Finder TV 準備中'; // 準備中は決定キーを iframe に送らない（アプリは「再生中」の間だけ送る）
+  tellNative({ t: 'watch', title: curRow?.title || '', key: curRow?.key || '' });
+  nativeTimer = setTimeout(() => {
+    tellNative({ t: 'unwatch' });
+    stopWaiting();
+    setPlaying(true);
+    $('frame').querySelector('iframe')?.focus();
+  }, NATIVE_WAIT_MS);
+  return true;
+}
+
+function stopWaiting() {
+  clearTimeout(nativeTimer);
+  $('player').classList.remove('waiting');
+}
+
+// アプリの再生画面が開いた: この画面は一覧へ戻しておく（戻ってきたら一覧）
+window.vfNativeOpened = () => {
+  stopWaiting();
+  if (!$('player').hidden) closePlayer();
+};
+
+// アプリで再生できなかった: iframe のプレイヤーで開き直す
+window.vfNativeFailed = () => {
+  if (curRow) openPlayer(curRow, lastFocus, true);
+};
 
 // ---- つなぐ ----
 
@@ -175,8 +216,12 @@ async function embedsOf(row) {
 }
 
 let playToken = 0;
-async function openPlayer(row, card) {
+let webOnly = false; // true: アプリの再生画面を使わない（そちらで再生できなかったとき）
+async function openPlayer(row, card, web = false) {
   if (!row) return;
+  curRow = row;
+  webOnly = web;
+  stopWaiting();
   lastFocus = card;
   lastKey = row.key;
   const token = ++playToken;
@@ -184,7 +229,7 @@ async function openPlayer(row, card) {
   document.body.classList.add('player-open');
   $('frame').innerHTML = '<div class="msg">読み込み中…</div>';
   $('bar').innerHTML = '';
-  history.pushState({ player: true }, '');
+  if (!history.state?.player) history.pushState({ player: true }, '');
   if (!row.src || !row.src.length) {
     $('frame').innerHTML = '<div class="msg">再生先の情報がありません。iPhone で一度この動画を開いてから、同期し直してください</div>';
     return;
@@ -206,7 +251,7 @@ async function openPlayer(row, card) {
       b.onclick = () => {
         const f = $('frame').querySelector('iframe');
         setPlaying(true);
-        if (f && f.dataset.u === b.dataset.u) f.focus(); else mount(b.dataset.u, true);
+        if (f && f.dataset.u === b.dataset.u) { if (!watchNative()) f.focus(); } else mount(b.dataset.u, true);
       };
     });
     $('bar').querySelector('.btn').focus();
@@ -227,12 +272,17 @@ function mount(url, focus) {
   f.setAttribute('allowfullscreen', '');
   f.setAttribute('referrerpolicy', 'no-referrer');
   f.src = url;
+  stopWaiting();
+  tellNative({ t: 'mount' }); // アプリは前の iframe で拾った動画を捨てる
   $('frame').replaceChildren(f);
-  if (focus) f.addEventListener('load', () => f.focus(), { once: true });
+  if (focus && watchNative()) return;
+  if (focus) f.addEventListener('load', () => { if (!$('player').classList.contains('waiting')) f.focus(); }, { once: true });
 }
 
 function closePlayer() {
   playToken++;
+  stopWaiting();
+  tellNative({ t: 'unwatch' });
   $('player').hidden = true;
   document.body.classList.remove('player-open');
   setPlaying(false);
