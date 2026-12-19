@@ -179,6 +179,7 @@ async function openPlayer(row, card) {
   lastKey = row.key;
   const token = ++playToken;
   $('player').hidden = false;
+  document.body.classList.add('player-open');
   $('frame').innerHTML = '<div class="msg">読み込み中…</div>';
   $('bar').innerHTML = '';
   history.pushState({ player: true }, '');
@@ -231,6 +232,7 @@ function mount(url, focus) {
 function closePlayer() {
   playToken++;
   $('player').hidden = true;
+  document.body.classList.remove('player-open');
   setPlaying(false);
   $('frame').innerHTML = '';
   $('bar').innerHTML = '';

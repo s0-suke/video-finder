@@ -24,3 +24,4 @@ header { display: flex; align-items: center; justify-content: space-between; }
 #player .bar { position: absolute; left: 56px; bottom: 32px; display: flex; gap: 12px; }
 #player .bar:empty, #player.playing .bar { display: none; }
 #player .msg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 28px; color: var(--muted); }
+body.player-open { overflow: hidden; } /* 再生中に後ろの一覧が方向キーでスクロールしないように */
