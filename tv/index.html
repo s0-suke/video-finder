@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap">
-<link rel="stylesheet" href="style.css?v=13">
-<script type="module" src="app.js?v=14"></script>
+<link rel="stylesheet" href="style.css?v=14">
+<script type="module" src="app.js?v=15"></script>
 </head>
 <body>
 <main id="pair" hidden>
@@ -41,7 +41,14 @@
 </main>
 <div id="player" hidden>
   <div class="frame" id="frame"></div>
-  <div class="msg wait">再生の準備中…</div>
+  <div class="wait">
+    <div class="wait-bg" id="wait-bg"></div>
+    <div class="wait-box">
+      <div class="wait-thumb" id="wait-thumb"></div>
+      <div class="wait-title" id="wait-title"></div>
+      <div class="wait-sub" id="wait-sub">再生の準備中…</div>
+    </div>
+  </div>
   <div class="bar" id="bar"></div>
 </div>
 </body>

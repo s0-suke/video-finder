@@ -40,16 +40,17 @@ function watchNative() {
   clearTimeout(nativeTimer);
   $('player').classList.add('waiting');
   document.title = 'Video Finder TV 準備中'; // 準備中は決定キーを iframe に送らない（アプリは「再生中」の間だけ送る）
-  tellNative({ t: 'watch', title: curRow?.title || '', key: curRow?.key || '' });
+  tellNative({ t: 'watch', title: curRow?.title || '', key: curRow?.key || '', shelf: shelfData() });
   const u = $('frame').querySelector('iframe')?.dataset.u;
   const i = curEmbeds.indexOf(u);
   watchIdx = i;
-  $('player').querySelector('.wait').textContent = curEmbeds.length > 1 && i >= 0 ? `再生の準備中…（プレイヤー ${i + 1}）` : '再生の準備中…';
+  $('wait-sub').textContent = curEmbeds.length > 1 && i >= 0 ? `再生の準備中…（プレイヤー ${i + 1}）` : '再生の準備中…';
   nativeTimer = setTimeout(() => {
     tellNative({ t: 'unwatch' });
     if (autoTry && i >= 0 && i + 1 < curEmbeds.length) { mount(curEmbeds[i + 1], true); return; } // 次のプレイヤーへ
     autoTry = false;
     stopWaiting();
+    if (curRow) forgetEmbeds(curRow.key); // 古い一覧かもしれないので、次は取り直す
     if (showChooser()) return;
     setPlaying(true);
     $('frame').querySelector('iframe')?.focus();
@@ -64,6 +65,7 @@ function stopWaiting() {
 
 // アプリの再生画面が開いた: この画面は一覧へ戻しておく（戻ってきたら一覧）
 window.vfNativeOpened = () => {
+  if (curRow && curEmbeds[watchIdx]) rememberPlayer(curRow.key, curEmbeds[watchIdx]);
   stopWaiting();
   if (!$('player').hidden) closePlayer();
 };
@@ -75,6 +77,25 @@ window.vfNativeFailed = () => {
   if (watchIdx >= 0 && watchIdx + 1 < curEmbeds.length) openPlayer(curRow, lastFocus, false, watchIdx + 1);
   else openPlayer(curRow, lastFocus, true);
 };
+
+// 再生画面の棚で選んだ動画を開く（アプリ 0.10 以降）。一覧のフォーカスもその動画へ移す
+window.vfPlayKey = (key) => {
+  const row = items.find((r) => r.key === key);
+  if (!row) return;
+  for (let r = 0; r < rows.length; r++) {
+    const c = rows[r].list.findIndex((x) => x.key === key);
+    if (c >= 0) { focusAt(r, c); break; }
+  }
+  openPlayer(row, cardAt(cur.r, cur.c));
+};
+
+// アプリの再生画面の「他の動画」の棚: 一覧と同じ列を、題名・サムネイルだけにして渡す
+function shelfData() {
+  return rows.map((row) => ({
+    title: row.title,
+    list: row.list.map((r) => ({ k: r.key, t: r.title || r.code || '', i: (r.thumb && safeUrl(r.thumb)) || '' })),
+  }));
+}
 
 // ---- つなぐ ----
 
@@ -214,6 +235,7 @@ function setHero(r) {
       img.classList.remove('on');
       if (src) { img.onload = () => img.classList.add('on'); img.src = src; } else img.removeAttribute('src');
     }
+    if (r) prefetchEmbeds(r);
     $('hero-title').textContent = r ? (r.title || r.code || '') : '';
     $('hero-meta').textContent = r ? [r.code, isStudio(r.studio) ? r.studio : ''].filter(Boolean).join('　·　') : '';
     const rs = r && resume[r.key];
@@ -312,7 +334,61 @@ function parseEmbeds(html, base) {
   ].filter(Boolean);
 }
 
-async function embedsOf(row) {
+// プレイヤー一覧の保存（動画ごと）。開くたびに掲載元の記事を取りにいかずに済むようにする。
+// 7 日で取り直す。全部のプレイヤーで再生できなかったときも捨てる（forgetEmbeds）
+const LS_EMBEDS = 'vf-tv-embeds';
+const EMBEDS_TTL = 7 * 24 * 3600 * 1000;
+const embedMem = new Map(); // key -> Promise<string[]>（取得中も含む）
+const readLs = (k) => { try { return JSON.parse(localStorage.getItem(k) || '{}') || {}; } catch { return {}; } };
+function saveEmbeds(key, list) {
+  const all = readLs(LS_EMBEDS);
+  all[key] = { e: list, t: Date.now() };
+  // お気に入りから外れた動画の分は捨てる
+  const keep = new Set(items.map((r) => r.key));
+  for (const k of Object.keys(all)) if (!keep.has(k)) delete all[k];
+  try { localStorage.setItem(LS_EMBEDS, JSON.stringify(all)); } catch { /* 容量オーバーは諦める */ }
+}
+function forgetEmbeds(key) {
+  embedMem.delete(key);
+  const all = readLs(LS_EMBEDS);
+  if (all[key]) { delete all[key]; localStorage.setItem(LS_EMBEDS, JSON.stringify(all)); }
+}
+function cachedEmbeds(row) {
+  if (embedMem.has(row.key)) return embedMem.get(row.key);
+  const saved = readLs(LS_EMBEDS)[row.key];
+  let p;
+  if (saved && Array.isArray(saved.e) && saved.e.length && Date.now() - saved.t < EMBEDS_TTL) p = Promise.resolve(saved.e);
+  else {
+    p = fetchEmbeds(row).then((list) => { if (list.length) saveEmbeds(row.key, list); else embedMem.delete(row.key); return list; });
+  }
+  embedMem.set(row.key, p);
+  return p;
+}
+// フォーカスが止まった動画のぶんを先に取っておく（方向キーを押し続けている間は取らない）
+let prefetchTimer = 0;
+function prefetchEmbeds(row) {
+  clearTimeout(prefetchTimer);
+  if (!row.src || !row.src.length || embedMem.has(row.key)) return;
+  prefetchTimer = setTimeout(() => cachedEmbeds(row).catch(() => embedMem.delete(row.key)), 400);
+}
+const embedsOf = (row) => cachedEmbeds(row);
+
+// 前回アプリの再生画面で開けたプレイヤー（動画ごと）。次はそれを先に試す
+const LS_PLAYER = 'vf-tv-player';
+function rememberPlayer(key, url) {
+  const all = readLs(LS_PLAYER);
+  all[key] = url;
+  const keep = new Set(items.map((r) => r.key));
+  for (const k of Object.keys(all)) if (!keep.has(k)) delete all[k];
+  try { localStorage.setItem(LS_PLAYER, JSON.stringify(all)); } catch { /* 諦める */ }
+}
+function withLastFirst(key, embeds) {
+  const last = readLs(LS_PLAYER)[key];
+  const i = embeds.indexOf(last);
+  return i > 0 ? [last, ...embeds.slice(0, i), ...embeds.slice(i + 1)] : embeds;
+}
+
+async function fetchEmbeds(row) {
   const out = [];
   for (const s of row.src || []) {
     try {
@@ -360,15 +436,26 @@ async function openPlayer(row, card, web = false, start = 0) {
   $('player').hidden = false;
   document.body.classList.add('player-open');
   $('frame').innerHTML = '<div class="msg">読み込み中…</div>';
+  const thumb = (row.thumb && safeUrl(row.thumb)) || '';
+  const bg = thumb ? `url("${thumb.replace(/["\\]/g, '')}")` : '';
+  $('wait-bg').style.backgroundImage = bg;
+  $('wait-thumb').style.backgroundImage = bg;
+  // アプリで開くときは、プレイヤー一覧を取る間から準備中の画面を出す
+  if (window.vfNative && !web) $('player').classList.add('waiting');
+  $('wait-title').textContent = row.title || row.code || '';
+  $('wait-sub').textContent = '再生の準備中…';
   $('bar').innerHTML = '';
   if (!history.state?.player) history.pushState({ player: true }, '');
   if (!row.src || !row.src.length) {
+    stopWaiting();
     $('frame').innerHTML = '<div class="msg">再生先の情報がありません。iPhone で一度この動画を開いてから、同期し直してください</div>';
     return;
   }
-  const embeds = bySpeed(await embedsOf(row)); // 速く再生できるプレイヤーを先に
+  // 前回開けたプレイヤー → 速く再生できるプレイヤーの順
+  const embeds = withLastFirst(row.key, bySpeed(await embedsOf(row)));
   if (token !== playToken || $('player').hidden) return;
   if (!embeds.length) {
+    stopWaiting();
     $('frame').innerHTML = '<div class="msg">プレイヤーが見つかりませんでした（戻るで一覧へ）</div>';
     return;
   }

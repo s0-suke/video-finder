@@ -56,10 +56,16 @@ h1 { font-size: 30px; margin: 0 0 14px; font-weight: 500; }
 #player .msg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 18px; color: var(--muted); }
 body.player-open { overflow: hidden; } /* 再生中に後ろの一覧が方向キーでスクロールしないように */
 /* アプリが動画を拾うまで iframe（広告やサイトの UI）を見せない */
-#player .wait { display: none; }
-#player.waiting .wait { display: flex; pointer-events: none; } /* アプリが押す中央のタップを iframe に通す */
+#player .wait { display: none; position: absolute; inset: 0; background: #000; overflow: hidden; pointer-events: none; } /* アプリが押す中央のタップを iframe に通す */
+#player.waiting .wait { display: block; }
 #player.waiting iframe { opacity: 0; }
-/* 準備中はくるくるだけ（文字は小さく添える） */
-#player .wait { flex-direction: column; gap: 18px; font-size: 14px; }
-#player .wait::before { content: ''; width: 40px; height: 40px; border-radius: 50%; border: 3px solid rgba(255,255,255,.2); border-top-color: #fff; animation: spin .8s linear infinite; }
+/* 準備中: 開いた動画のサムネイルをぼかして敷き、中央にサムネイル・題名・くるくる */
+#player .wait-bg { position: absolute; inset: -60px; background: center / cover no-repeat; filter: blur(28px) brightness(.38); }
+#player .wait-box { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 140px; text-align: center; }
+#player .wait-thumb { width: 448px; aspect-ratio: 16 / 9; border-radius: 14px; background: #202124 center / cover no-repeat; box-shadow: 0 18px 48px rgba(0,0,0,.55); }
+#player .wait-thumb:not([style*="url"]) { display: none; }
+#player .wait-title { margin-top: 26px; max-width: 720px; font-size: 22px; font-weight: 500; line-height: 1.45; color: var(--text);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+#player .wait-sub { margin-top: 16px; display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--muted); }
+#player .wait-sub::before { content: ''; width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(255,255,255,.25); border-top-color: #fff; animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
