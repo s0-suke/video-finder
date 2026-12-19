@@ -214,8 +214,11 @@ window.vfSetResume = (map) => {
   if ($('list').hidden) return;
   const onCard = document.activeElement?.classList.contains('card');
   render();
-  if (onCard && $('player').hidden) focusCard();
+  // 一覧を開いてまだ動かしていなければ、先頭（続きから見る）から始める
+  if (!touched && onCard && $('player').hidden) focusAt(0, 0);
+  else if (onCard && $('player').hidden) focusCard();
 };
+let touched = false; // 一覧を開いてから矢印・決定キーを押したか
 
 async function refresh() {
   const secret = localStorage.getItem(LS_SECRET);
@@ -240,12 +243,14 @@ function showList() {
   try { items = JSON.parse(localStorage.getItem(LS_CACHE) || '[]'); } catch { items = []; }
   render();
   focusAt(0, 0);
+  touched = false;
   tellNative({ t: 'resume' }); // アプリに「続きから見る」の位置を教えてもらう
   refresh();
 }
 
 document.addEventListener('keydown', (e) => {
   if (!$('player').hidden || $('list').hidden) return;
+  touched = true;
   const dir = { ArrowLeft: 'l', ArrowRight: 'r', ArrowUp: 'u', ArrowDown: 'd' }[e.key];
   if (!dir) return;
   e.preventDefault();
