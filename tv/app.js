@@ -25,7 +25,7 @@ let curRow = null;
 
 // ---- アプリ（ネイティブ再生）とのやり取り ----
 // window.vfNative はアプリが GitHub Pages のこの画面にだけ用意する連絡口（ブラウザで開いたときは無い）
-const NATIVE_WAIT_MS = 8000;
+const NATIVE_WAIT_MS = 10000;
 let nativeTimer = 0;
 const tellNative = (o) => { try { window.vfNative?.postMessage(JSON.stringify(o)); } catch { /* 古いアプリ */ } };
 
