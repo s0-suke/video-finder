@@ -39,6 +39,7 @@ function watchNative() {
   nativeTimer = setTimeout(() => {
     tellNative({ t: 'unwatch' });
     stopWaiting();
+    if (showChooser()) return;
     setPlaying(true);
     $('frame').querySelector('iframe')?.focus();
   }, NATIVE_WAIT_MS);
@@ -340,8 +341,9 @@ async function openPlayer(row, card, web = false) {
   // プレイヤーが複数あるときは、切り替えボタンにフォーカスを置いて選ばせる（決定でプレイヤーへ移る）。
   // プレイヤーへ移ったらボタンを隠す（#player.playing）。選び直すには戻るで一覧から開き直す
   const many = embeds.length > 1;
-  if (!many) setPlaying(true);
-  mount(embeds[0], !many);
+  const auto = !many || (!!window.vfNative && !webOnly);
+  if (auto) setPlaying(true);
+  mount(embeds[0], auto);
   if (many) {
     $('bar').innerHTML = embeds.map((u, i) => `<button class="btn" data-u="${esc(u)}">プレイヤー ${i + 1}</button>`).join('');
     $('bar').querySelectorAll('.btn').forEach((b) => {
@@ -351,8 +353,20 @@ async function openPlayer(row, card, web = false) {
         if (f && f.dataset.u === b.dataset.u) { if (!watchNative()) f.focus(); } else mount(b.dataset.u, true);
       };
     });
-    $('bar').querySelector('.btn').focus();
+    if (!auto) $('bar').querySelector('.btn').focus();
   }
+}
+
+// プレイヤーの切り替えボタンを出して選ばせる（ボタンが無ければ false）。
+// 今のプレイヤーの次のボタンにフォーカスを置く
+function showChooser() {
+  const btns = [...$('bar').querySelectorAll('.btn')];
+  if (!btns.length) return false;
+  setPlaying(false);
+  const u = $('frame').querySelector('iframe')?.dataset.u;
+  const i = btns.findIndex((b) => b.dataset.u === u);
+  btns[(i + 1) % btns.length].focus();
+  return true;
 }
 
 // 再生中（プレイヤーにフォーカスがある）ことを、アプリ（MainActivity）に題名で知らせる。
