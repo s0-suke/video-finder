@@ -313,6 +313,26 @@ async function embedsOf(row) {
   return out;
 }
 
+// 再生が始まるまでの速さの順（2026-12 に実機の TV で測った値）。小さいほど先に試し、「プレイヤー 1」にする。
+//  0: dood 系。開いてすぐ video に MP4 の URL が入る（約 1.5 秒）
+//  1: JW Player（excellentpeacock / voe / morencius）。アプリが JS から再生を始めて HLS を拾う（約 2〜3 秒）
+//  2: streamtape。再生ボタンを押してから MP4 を読む（約 3 秒）
+//  4: 一覧にないプレイヤー
+//  9: netu 系（hqq.tv と、その見た目違いの v.gayvidsclub / player.javboys.net）。アプリの再生画面では拾えず、iframe でも遅い
+const PLAYER_SPEED = [
+  [/(^|\.)(dood\.[a-z]+|doodstream\.com|d000d\.com|ds2play\.com|playmogo\.com|my3cloud\.com)$/, 0],
+  [/(^|\.)(excellentpeacock\.site|voe\.sx|morencius\.com)$/, 1],
+  [/(^|\.)streamtape\.(com|to|net)$/, 2],
+  [/(^|\.)(hqq\.(tv|to)|netu\.tv|v\.gayvidsclub\.com|player\.javboys\.net)$/, 9],
+];
+function playerSpeed(u) {
+  let host = '';
+  try { host = new URL(u).hostname; } catch { return 4; }
+  for (const [re, n] of PLAYER_SPEED) if (re.test(host)) return n;
+  return 4;
+}
+const bySpeed = (embeds) => embeds.map((u, i) => [playerSpeed(u), i, u]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((x) => x[2]);
+
 let playToken = 0;
 let webOnly = false; // true: アプリの再生画面を使わない（そちらで再生できなかったとき）
 async function openPlayer(row, card, web = false) {
@@ -332,7 +352,7 @@ async function openPlayer(row, card, web = false) {
     $('frame').innerHTML = '<div class="msg">再生先の情報がありません。iPhone で一度この動画を開いてから、同期し直してください</div>';
     return;
   }
-  const embeds = await embedsOf(row);
+  const embeds = bySpeed(await embedsOf(row)); // 速く再生できるプレイヤーを先に
   if (token !== playToken || $('player').hidden) return;
   if (!embeds.length) {
     $('frame').innerHTML = '<div class="msg">プレイヤーが見つかりませんでした（戻るで一覧へ）</div>';
