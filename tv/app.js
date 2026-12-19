@@ -25,8 +25,13 @@ let curRow = null;
 
 // ---- アプリ（ネイティブ再生）とのやり取り ----
 // window.vfNative はアプリが GitHub Pages のこの画面にだけ用意する連絡口（ブラウザで開いたときは無い）
-const NATIVE_WAIT_MS = 10000;
+// 1 つのプレイヤーで待つ時間。JW Player 系は 3 秒ほど、dood 系は 5 秒ほどで拾える
+const NATIVE_WAIT_MS = 8000;
 let nativeTimer = 0;
+// 開いたときに自動で選んだプレイヤーで拾えなければ、次のプレイヤーを自動で試す（利用者がボタンで選んだときはしない）
+let autoTry = false;
+let curEmbeds = [];
+let watchIdx = -1; // アプリに拾ってもらっているプレイヤーの番号（curEmbeds の何番目か）
 const tellNative = (o) => { try { window.vfNative?.postMessage(JSON.stringify(o)); } catch { /* 古いアプリ */ } };
 
 // iframe を隠して「準備中」を出し、アプリに動画を拾ってもらう。拾えなければ iframe を見せる
@@ -36,8 +41,14 @@ function watchNative() {
   $('player').classList.add('waiting');
   document.title = 'Video Finder TV 準備中'; // 準備中は決定キーを iframe に送らない（アプリは「再生中」の間だけ送る）
   tellNative({ t: 'watch', title: curRow?.title || '', key: curRow?.key || '' });
+  const u = $('frame').querySelector('iframe')?.dataset.u;
+  const i = curEmbeds.indexOf(u);
+  watchIdx = i;
+  $('player').querySelector('.wait').textContent = curEmbeds.length > 1 && i >= 0 ? `再生の準備中…（プレイヤー ${i + 1}）` : '再生の準備中…';
   nativeTimer = setTimeout(() => {
     tellNative({ t: 'unwatch' });
+    if (autoTry && i >= 0 && i + 1 < curEmbeds.length) { mount(curEmbeds[i + 1], true); return; } // 次のプレイヤーへ
+    autoTry = false;
     stopWaiting();
     if (showChooser()) return;
     setPlaying(true);
@@ -58,8 +69,11 @@ window.vfNativeOpened = () => {
 };
 
 // アプリで再生できなかった: iframe のプレイヤーで開き直す
+// 次のプレイヤーがあれば、先にそれをアプリの再生画面で試す
 window.vfNativeFailed = () => {
-  if (curRow) openPlayer(curRow, lastFocus, true);
+  if (!curRow) return;
+  if (watchIdx >= 0 && watchIdx + 1 < curEmbeds.length) openPlayer(curRow, lastFocus, false, watchIdx + 1);
+  else openPlayer(curRow, lastFocus, true);
 };
 
 // ---- つなぐ ----
@@ -314,14 +328,14 @@ async function embedsOf(row) {
 }
 
 // 再生が始まるまでの速さの順（2026-12 に実機の TV で測った値）。小さいほど先に試し、「プレイヤー 1」にする。
-//  0: dood 系。開いてすぐ video に MP4 の URL が入る（約 1.5 秒）
-//  1: JW Player（excellentpeacock / voe / morencius）。アプリが JS から再生を始めて HLS を拾う（約 2〜3 秒）
+//  0: JW Player（excellentpeacock / voe / morencius）。アプリが JS から再生を始めて HLS を拾う（約 2.6 秒）
+//  1: dood 系。video に入る MP4 を拾う。Cloudflare の確認が挟まって約 5 秒かかり、削除済みのことも多い
 //  2: streamtape。再生ボタンを押してから MP4 を読む（約 3 秒）
 //  4: 一覧にないプレイヤー
 //  9: netu 系（hqq.tv と、その見た目違いの v.gayvidsclub / player.javboys.net）。アプリの再生画面では拾えず、iframe でも遅い
 const PLAYER_SPEED = [
-  [/(^|\.)(dood\.[a-z]+|doodstream\.com|d000d\.com|ds2play\.com|playmogo\.com|my3cloud\.com)$/, 0],
-  [/(^|\.)(excellentpeacock\.site|voe\.sx|morencius\.com)$/, 1],
+  [/(^|\.)(excellentpeacock\.site|voe\.sx|morencius\.com)$/, 0],
+  [/(^|\.)(dood\.[a-z]+|doodstream\.com|d000d\.com|ds2play\.com|playmogo\.com|my3cloud\.com)$/, 1],
   [/(^|\.)streamtape\.(com|to|net)$/, 2],
   [/(^|\.)(hqq\.(tv|to)|netu\.tv|v\.gayvidsclub\.com|player\.javboys\.net)$/, 9],
 ];
@@ -335,7 +349,7 @@ const bySpeed = (embeds) => embeds.map((u, i) => [playerSpeed(u), i, u]).sort((a
 
 let playToken = 0;
 let webOnly = false; // true: アプリの再生画面を使わない（そちらで再生できなかったとき）
-async function openPlayer(row, card, web = false) {
+async function openPlayer(row, card, web = false, start = 0) {
   if (!row) return;
   curRow = row;
   webOnly = web;
@@ -362,12 +376,15 @@ async function openPlayer(row, card, web = false) {
   // プレイヤーへ移ったらボタンを隠す（#player.playing）。選び直すには戻るで一覧から開き直す
   const many = embeds.length > 1;
   const auto = !many || (!!window.vfNative && !webOnly);
+  curEmbeds = embeds;
+  autoTry = auto && many;
   if (auto) setPlaying(true);
-  mount(embeds[0], auto);
+  mount(embeds[Math.min(start, embeds.length - 1)], auto);
   if (many) {
     $('bar').innerHTML = embeds.map((u, i) => `<button class="btn" data-u="${esc(u)}">プレイヤー ${i + 1}</button>`).join('');
     $('bar').querySelectorAll('.btn').forEach((b) => {
       b.onclick = () => {
+        autoTry = false;
         const f = $('frame').querySelector('iframe');
         setPlaying(true);
         if (f && f.dataset.u === b.dataset.u) { if (!watchNative()) f.focus(); } else mount(b.dataset.u, true);
@@ -412,6 +429,7 @@ function mount(url, focus) {
 
 function closePlayer() {
   playToken++;
+  autoTry = false;
   stopWaiting();
   tellNative({ t: 'unwatch' });
   $('player').hidden = true;
