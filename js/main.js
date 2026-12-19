@@ -6,6 +6,7 @@ import { loadAll, rebuild, on } from './data.js';
 import { crawl, initCrawler, maybeAutoCollect, backfillProgress, repairCodes } from './crawler.js';
 import * as player from './player.js';
 import * as favorites from './favorites.js';
+import * as sync from './sync.js';
 import * as details from './details.js';
 import * as history from './history.js';
 import { initAnalytics, trackView } from './analytics.js';
@@ -84,7 +85,7 @@ async function boot() {
   await Promise.all([loadAll(), loadRelease()]);
   rebuild();
   await initCrawler();
-  await Promise.all([favorites.init(), history.init(), player.init(), details.init(), initRelease(), initActors(), initAnalytics()]);
+  await Promise.all([favorites.init().then(() => sync.init()), history.init(), player.init(), details.init(), initRelease(), initActors(), initAnalytics()]);
 
   version.init();
   initSheet();

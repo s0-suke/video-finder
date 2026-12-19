@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Video Finder TV</title>
+<link rel="stylesheet" href="style.css?v=1">
+<script type="module" src="app.js?v=1"></script>
+</head>
+<body>
+<main id="pair" hidden>
+  <h1>Video Finder</h1>
+  <p class="lead">iPhone の Video Finder で「設定 → テレビと同期 → テレビとつなぐ」を開き、この数字を入力してください。</p>
+  <div class="code" id="pair-code">--------</div>
+  <p class="muted" id="pair-state">待っています…</p>
+</main>
+<main id="list" hidden>
+  <header>
+    <h1>お気に入り <span class="muted" id="count"></span></h1>
+    <div class="actions">
+      <button id="reload" class="btn">更新</button>
+      <button id="unpair" class="btn">接続を解除</button>
+    </div>
+  </header>
+  <p class="muted" id="list-state"></p>
+  <div class="grid" id="grid"></div>
+</main>
+<div id="player" hidden>
+  <div class="frame" id="frame"></div>
+  <div class="bar" id="bar"></div>
+</div>
+</body>
+</html>

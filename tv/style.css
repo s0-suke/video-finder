@@ -1,0 +1,26 @@
+/* テレビ（1920×1080 前後、WebView）向け。影・ぼかし・アニメーションは使わない（安い機種の GPU が弱い） */
+:root { --bg: #0e0e10; --surface: #18181b; --text: #ececf1; --muted: #9a9aa6; --accent: #8b7cf6; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, sans-serif; }
+body { padding: 40px 56px; } /* 端が切れる TV でも収まるよう、上下 5%・左右 5% ほど空ける */
+[hidden] { display: none !important; }
+h1 { font-size: 34px; margin: 0 0 16px; font-weight: 700; }
+.muted { color: var(--muted); font-weight: 400; }
+.lead { font-size: 24px; line-height: 1.6; max-width: 1100px; }
+.code { font-size: 120px; letter-spacing: 16px; font-weight: 700; font-variant-numeric: tabular-nums; margin: 32px 0; color: var(--accent); }
+header { display: flex; align-items: center; justify-content: space-between; }
+.actions { display: flex; gap: 16px; }
+.btn { font-size: 22px; padding: 10px 24px; border-radius: 10px; border: 2px solid #34343c; background: var(--surface); color: var(--text); }
+.btn:focus { outline: none; border-color: var(--accent); background: var(--accent); color: #fff; }
+.grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 24px; margin-top: 16px; }
+.card { display: block; text-align: left; padding: 0; border: 4px solid transparent; border-radius: 12px; background: var(--surface); color: var(--text); overflow: hidden; transform: scale(1); }
+.card:focus { outline: none; border-color: var(--accent); transform: scale(1.06); }
+.card .thumb { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; background: #222; }
+.card .t { font-size: 18px; line-height: 1.35; margin: 8px 10px 6px; height: 2.7em; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.card .c { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card .c { font-size: 15px; color: var(--muted); padding: 0 10px 10px; }
+#player { position: fixed; inset: 0; background: #000; z-index: 10; }
+#player .frame, #player iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+#player .bar { position: absolute; left: 56px; bottom: 32px; display: flex; gap: 12px; }
+#player .bar:empty, #player.playing .bar { display: none; }
+#player .msg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 28px; color: var(--muted); }

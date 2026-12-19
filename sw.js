@@ -2,7 +2,7 @@
 // ネット優先で最新版を取り、オフラインのときだけキャッシュを返す。
 // 各動画サイトへの通信（API・画像・プレイヤー）はキャッシュせずそのまま通す。
 // ファイルを増やしたら SHELL にも足すこと（tests/structure.test.js が漏れを検出する）。
-const CACHE = 'vf-v12';
+const CACHE = 'vf-v13';
 const SHELL = [
   './',
   './index.html',
@@ -32,6 +32,8 @@ const SHELL = [
   './js/source.js',
   './js/player.js',
   './js/favorites.js',
+  './js/sync-core.js',
+  './js/sync.js',
   './js/details.js',
   './js/details/otokoki.js',
   './js/details/previews.js',
@@ -70,6 +72,8 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
+  // テレビ用の画面（tv/）はキャッシュしない（ナビゲーションの保存キーが './' なので、混ぜると本体の画面が置き換わる）
+  if (url.pathname.includes('/tv/')) return;
   // 保存キーは ?v=（版番号）を除いた URL に統一する。版ごとにエントリが増えず、オフラインでも最後に取れた版が返る
   const key = e.request.mode === 'navigate' ? new URL('./', location.href).href : url.origin + url.pathname;
   e.respondWith(

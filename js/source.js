@@ -5,7 +5,7 @@ import { state } from './data.js';
 import { wpGet } from './wp.js';
 import { safeUrl } from './matching.js';
 
-const CONTENT_VERSION = 4; // 取り出し方を変えたら上げる（古いキャッシュを取り直す）
+const CONTENT_VERSION = 5; // 取り出し方を変えたら上げる（古いキャッシュを取り直す）
 
 // URL は掲載元の投稿 URL を基準に解決し、http(s) 以外（javascript: など）は捨てる。
 // 遅延読み込みプラグインの data-src / data-lazy-src を優先する
@@ -22,7 +22,11 @@ function isLinkList(p) {
 
 export function parseContent(html, base) {
   const doc = new DOMParser().parseFromString(html, 'text/html');
-  const embeds = [...doc.querySelectorAll('iframe')].map((f) => srcOf(f, base)).filter(Boolean);
+  // プレイヤーは iframe のほか、切り替えボタンの data-source に書くサイトもある（gayvidsclub の source-player）
+  const embeds = [...new Set([
+    ...[...doc.querySelectorAll('iframe')].map((f) => srcOf(f, base)),
+    ...[...doc.querySelectorAll('[data-source]')].map((b) => safeUrl(b.getAttribute('data-source'), base)),
+  ].filter(Boolean))];
   const images = [...doc.querySelectorAll('img')]
     .map((img) => srcOf(img, base))
     .filter((src) => src && !/emoji|gravatar|icon|logo|banner/i.test(src));

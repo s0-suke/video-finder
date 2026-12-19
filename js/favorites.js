@@ -44,6 +44,23 @@ export const isFav = (key) => rows.has(key);
 /** お気に入りの動画の key（追加が新しい順） */
 export const favKeys = () => [...rows.values()].sort((a, b) => b.addedAt - a.addedAt).map((r) => r.key);
 
+/** 保存している行（同期 sync.js 用） */
+export const favRows = () => [...rows.values()];
+
+/** 同期で届いた変更を反映する（sync.js 用）。add: 行の配列、remove: key の配列 */
+export async function applySync(add, remove) {
+  const put = [];
+  for (const raw of add) {
+    const r = normalize(raw);
+    if (r && !rows.has(r.key)) { rows.set(r.key, r); put.push(r); }
+  }
+  const dels = remove.filter((k) => rows.delete(k));
+  if (!put.length && !dels.length) return;
+  emit('favs');
+  if (put.length) await db.putAll(STORE, put);
+  if (dels.length) await db.deleteKeys(STORE, dels);
+}
+
 // 動画オブジェクトから保存する行を作る
 function toRow(video, addedAt = Date.now()) {
   return {

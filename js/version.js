@@ -6,9 +6,17 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.21.0';
+export const VERSION = '1.22.0';
 
 export const CHANGELOG = [
+  {
+    version: '1.22.0',
+    date: '2026-12-20',
+    items: [
+      '設定に「テレビと同期」を追加。お気に入りの動画を、Google TV の Video Finder やほかの端末と同期できる（端末で暗号化してから預ける。追加も削除も反映される）',
+      'gayvidsclub の新しい投稿でプレイヤーが見つからなかったのを直した（プレイヤーの書き方が変わっていた）',
+    ],
+  },
   {
     version: '1.21.0',
     date: '2026-12-20',

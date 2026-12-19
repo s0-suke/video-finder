@@ -243,6 +243,9 @@ export async function runSelftest() {
     assert(visible('#view-settings'), '設定のページが出ない');
     assert($('#sites .site'), '収集対象サイトがない');
     assert($('[data-section="usage"]'), '利用データの項目がない');
+    const sync = $('[data-section="sync"]');
+    assert(sync, 'テレビと同期の項目がない');
+    assert(sync.querySelector('[data-act="new"], [data-act="tv"]'), 'テレビと同期のボタンがない');
   });
 
   await check('既定のサイトを登録済みとして覚えている（あとから既定に足したサイトを、一度だけ登録するため）', async () => {
