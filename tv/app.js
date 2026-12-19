@@ -243,6 +243,14 @@ function closePlayer() {
 
 addEventListener('popstate', () => { if (!$('player').hidden) closePlayer(); });
 
+// テレビのアプリの戻るキーから呼ばれる（アプリは画面の履歴を使わない。iframe の中の移動で履歴が増えるため）。
+// プレイヤーを閉じたら true、閉じるものがなければ false（アプリが終了する）
+window.vfBack = () => {
+  if ($('player').hidden) return false;
+  closePlayer();
+  return true;
+};
+
 // しばらく裏にいて戻ってきたら、iPhone での変更を取りに行く
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && !$('list').hidden && $('player').hidden) refresh();
