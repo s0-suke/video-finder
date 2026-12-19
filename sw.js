@@ -2,7 +2,7 @@
 // ネット優先で最新版を取り、オフラインのときだけキャッシュを返す。
 // 各動画サイトへの通信（API・画像・プレイヤー）はキャッシュせずそのまま通す。
 // ファイルを増やしたら SHELL にも足すこと（tests/structure.test.js が漏れを検出する）。
-const CACHE = 'vf-v13';
+const CACHE = 'vf-v14';
 const SHELL = [
   './',
   './index.html',
@@ -33,6 +33,7 @@ const SHELL = [
   './js/player.js',
   './js/favorites.js',
   './js/sync-core.js',
+  './js/embed-core.js',
   './js/sync.js',
   './js/details.js',
   './js/details/otokoki.js',

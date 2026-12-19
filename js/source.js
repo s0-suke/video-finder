@@ -4,8 +4,9 @@ import * as db from './db.js';
 import { state } from './data.js';
 import { wpGet } from './wp.js';
 import { safeUrl } from './matching.js';
+import { scriptPlayerOf } from './embed-core.js';
 
-const CONTENT_VERSION = 5; // 取り出し方を変えたら上げる（古いキャッシュを取り直す）
+const CONTENT_VERSION = 6; // 取り出し方を変えたら上げる（古いキャッシュを取り直す）
 
 // URL は掲載元の投稿 URL を基準に解決し、http(s) 以外（javascript: など）は捨てる。
 // 遅延読み込みプラグインの data-src / data-lazy-src を優先する
@@ -26,6 +27,7 @@ export function parseContent(html, base) {
   const embeds = [...new Set([
     ...[...doc.querySelectorAll('iframe')].map((f) => srcOf(f, base)),
     ...[...doc.querySelectorAll('[data-source]')].map((b) => safeUrl(b.getAttribute('data-source'), base)),
+    ...[...doc.querySelectorAll('div[id^="07b"]')].map((d) => scriptPlayerOf(d.id)), // スクリプトが差し込む hqq.tv
   ].filter(Boolean))];
   const images = [...doc.querySelectorAll('img')]
     .map((img) => srcOf(img, base))

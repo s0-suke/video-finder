@@ -6,9 +6,16 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.22.0';
+export const VERSION = '1.22.1';
 
 export const CHANGELOG = [
+  {
+    version: '1.22.1',
+    date: '2026-12-20',
+    items: [
+      'gayvidsclub の一部の動画（hqq.tv のプレイヤーを使う投稿）で、プレイヤーが見つからなかったのを直した',
+    ],
+  },
   {
     version: '1.22.0',
     date: '2026-12-20',

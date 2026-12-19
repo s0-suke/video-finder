@@ -6,6 +6,7 @@
 // - 操作は方向キーと決定・戻るだけ。戻るは history（pushState）で受ける（アプリの戻るは WebView の goBack）。
 
 import { SYNC_URL, newPairCode, normalizeSecret, docIdOf, keyOf, decryptDoc } from '../js/sync-core.js';
+import { scriptPlayerOf } from '../js/embed-core.js';
 
 const LS_SECRET = 'vf-tv-secret';
 const LS_CACHE = 'vf-tv-cache';
@@ -154,6 +155,7 @@ function parseEmbeds(html, base) {
   return [
     ...[...doc.querySelectorAll('iframe')].map((f) => safeUrl(f.getAttribute('data-src') || f.getAttribute('data-lazy-src') || f.getAttribute('src'), base)),
     ...[...doc.querySelectorAll('[data-source]')].map((b) => safeUrl(b.getAttribute('data-source'), base)),
+    ...[...doc.querySelectorAll('div[id^="07b"]')].map((d) => scriptPlayerOf(d.id)), // スクリプトが差し込む hqq.tv
   ].filter(Boolean);
 }
 
