@@ -77,7 +77,9 @@ async function refresh() {
   if (!secret) return showPair();
   $('list-state').textContent = '更新中…';
   try {
-    const onCard = !document.activeElement || document.activeElement === document.body || document.activeElement.classList.contains('card');
+    // カードにいた（または一覧が空でボタンにいた）ときだけ、読み直したあとにカードへフォーカスを戻す
+    const wasEmpty = !items.length;
+    const onCard = wasEmpty || !document.activeElement || document.activeElement === document.body || document.activeElement.classList.contains('card');
     items = await load(secret);
     localStorage.setItem(LS_CACHE, JSON.stringify(items));
     $('list-state').textContent = '';
@@ -193,18 +195,26 @@ async function openPlayer(row, card) {
   // プレイヤーが複数あるときは、切り替えボタンにフォーカスを置いて選ばせる（決定でプレイヤーへ移る）。
   // プレイヤーへ移ったらボタンを隠す（#player.playing）。選び直すには戻るで一覧から開き直す
   const many = embeds.length > 1;
+  if (!many) setPlaying(true);
   mount(embeds[0], !many);
   if (many) {
     $('bar').innerHTML = embeds.map((u, i) => `<button class="btn" data-u="${esc(u)}">プレイヤー ${i + 1}</button>`).join('');
     $('bar').querySelectorAll('.btn').forEach((b) => {
       b.onclick = () => {
         const f = $('frame').querySelector('iframe');
-        $('player').classList.add('playing');
+        setPlaying(true);
         if (f && f.dataset.u === b.dataset.u) f.focus(); else mount(b.dataset.u, true);
       };
     });
     $('bar').querySelector('.btn').focus();
   }
+}
+
+// 再生中（プレイヤーにフォーカスがある）ことを、アプリ（MainActivity）に題名で知らせる。
+// アプリは再生中の決定ボタンを画面中央のタップに変える
+function setPlaying(on) {
+  $('player').classList.toggle('playing', on);
+  document.title = on ? 'Video Finder TV 再生中' : 'Video Finder TV';
 }
 
 function mount(url, focus) {
@@ -221,7 +231,7 @@ function mount(url, focus) {
 function closePlayer() {
   playToken++;
   $('player').hidden = true;
-  $('player').classList.remove('playing');
+  setPlaying(false);
   $('frame').innerHTML = '';
   $('bar').innerHTML = '';
   if (lastFocus && lastFocus.isConnected) lastFocus.focus(); else focusCard(0);
