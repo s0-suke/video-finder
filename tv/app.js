@@ -147,7 +147,6 @@ const colMem = new Map();      // 列 id -> 最後にいた位置（列を行き
 let resume = {};               // アプリが渡す「続きから」: key -> { p: 位置ms, d: 長さms, t: 最後に見た時刻 }
 
 const isStudio = (s) => s && !/^[\d\s-]+$/.test(s);
-const fmtDate = (t) => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; };
 const fmtTime = (ms) => {
   const t = Math.floor(ms / 1000), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60;
   return h ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${m}:${String(s).padStart(2, '0')}`;
@@ -184,7 +183,6 @@ function cardHtml(r, ri, ci) {
 }
 
 function render() {
-  $('count').textContent = items.length ? `お気に入り ${items.length} 件` : '';
   const keepKey = rows[cur.r]?.list[cur.c]?.key;
   const keepRow = rows[cur.r]?.id;
   rows = buildRows();
@@ -224,24 +222,35 @@ function focusAt(r, c) {
 const focusCard = () => focusAt(cur.r, cur.c);
 
 let heroTimer = 0;
+let heroKey = '';
+function heroImage(src) {
+  const img = $('hero-img');
+  if (img.dataset.src === src) return;
+  img.dataset.src = src;
+  img.classList.remove('on');
+  if (src) { img.onload = () => img.classList.add('on'); img.src = src; } else img.removeAttribute('src');
+}
 function setHero(r) {
   clearTimeout(heroTimer);
   // 方向キーを押し続けたときに毎回大きな画像を読まないよう、少し止まってから替える
   heroTimer = setTimeout(() => {
-    const img = $('hero-img');
-    const src = (r && r.thumb && safeUrl(r.thumb)) || '';
-    if (img.dataset.src !== src) {
-      img.dataset.src = src;
-      img.classList.remove('on');
-      if (src) { img.onload = () => img.classList.add('on'); img.src = src; } else img.removeAttribute('src');
+    heroKey = r ? r.key : '';
+    const thumb = (r && r.thumb && safeUrl(r.thumb)) || '';
+    const saved = r ? readLs(LS_INFO)[r.key] : null;
+    heroImage((saved && saved.i) || thumb);
+    $('hero-desc').textContent = (saved && saved.d) || '';
+    if (r) {
+      prefetchEmbeds(r);
+      infoOf(r).then((v) => {
+        if (heroKey !== r.key) return;
+        if (v.i) heroImage(v.i);
+        $('hero-desc').textContent = v.d || '';
+      }).catch(() => {});
     }
-    if (r) prefetchEmbeds(r);
     $('hero-title').textContent = r ? (r.title || r.code || '') : '';
     $('hero-meta').textContent = r ? [r.code, isStudio(r.studio) ? r.studio : ''].filter(Boolean).join('　·　') : '';
     const rs = r && resume[r.key];
-    $('hero-sub').textContent = !r ? '' : rs && rs.d > 0
-      ? `▶ 続きから再生　${fmtTime(rs.p)} / ${fmtTime(rs.d)}`
-      : `${fmtDate(r.addedAt)} にお気に入りに追加`;
+    $('hero-sub').textContent = rs && rs.d > 0 ? `▶ 続きから再生　${fmtTime(rs.p)} / ${fmtTime(rs.d)}` : '';
   }, 120);
 }
 
@@ -269,6 +278,7 @@ async function refresh() {
     localStorage.setItem(LS_CACHE, JSON.stringify(items));
     render();
     if (onCard && $('player').hidden) focusCard();
+    setTimeout(warmInfo, 2000); // 増えた動画のぶん
   } catch (err) {
     $('list-state').textContent = err.message || '読み込めませんでした';
   }
@@ -283,6 +293,7 @@ function showList() {
   touched = false;
   tellNative({ t: 'resume' }); // アプリに「続きから見る」の位置を教えてもらう
   refresh();
+  setTimeout(warmInfo, 3000);
 }
 
 document.addEventListener('keydown', (e) => {
@@ -293,8 +304,8 @@ document.addEventListener('keydown', (e) => {
   e.preventDefault();
   const a = document.activeElement;
   if (!a || !a.classList.contains('card')) {
-    // 上のボタン（更新・接続を解除）
-    const btns = [$('reload'), $('unpair')];
+    // 上のボタン（更新。接続を解除は隠している）
+    const btns = [$('reload'), $('unpair')].filter((b) => !b.hidden);
     const i = btns.indexOf(a);
     if (dir === 'l' && i > 0) btns[i - 1].focus();
     else if (dir === 'r' && i >= 0 && i < btns.length - 1) btns[i + 1].focus();
@@ -386,6 +397,134 @@ function withLastFirst(key, embeds) {
   const last = readLs(LS_PLAYER)[key];
   const i = embeds.indexOf(last);
   return i > 0 ? [last, ...embeds.slice(0, i), ...embeds.slice(i + 1)] : embeds;
+}
+
+// ---- 紹介欄の説明文と大きい画像 ----
+// 説明文: otokoki.net（PWA の詳細と同じ情報源。CORS 可）を品番で探す。なければ掲載元の本文の段落。
+// 画像: 掲載元のサムネイルは 750px の正方形などもあり、大きく出すと粗い。掲載元・otokoki のアイキャッチ・
+//   レーベル公式（MEN'S RUSH の 800×450）を実際に読んで、16:9 に切ったときに一番大きいものを使う。
+// 結果は動画ごとに保存（見つかれば 14 日、なければ 3 日）
+const LS_INFO = 'vf-tv-info';
+const OTOKOKI = 'https://otokoki.net/wp-json/wp/v2/';
+const infoMem = new Map(); // key -> Promise<{ d, i }>
+const htmlDoc = (html) => {
+  const doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
+  doc.querySelectorAll('br').forEach((br) => br.replaceWith('\n'));
+  return doc;
+};
+const plainUpper = (html) => (htmlDoc(html).body.textContent || '').normalize('NFKC').toUpperCase();
+function codeRe(code) {
+  const body = [...String(code).normalize('NFKC').toUpperCase().replace(/[^A-Z0-9]/g, '')].join('[-_ ]?');
+  return new RegExp('(?:^|[^A-Z0-9])' + body + '(?![0-9])', 'i');
+}
+const linkOnly = (p) => {
+  const links = [...p.querySelectorAll('a')];
+  return links.length > 0 && p.textContent.trim().length - links.reduce((n, a) => n + a.textContent.trim().length, 0) < 6;
+};
+// 段落を説明文に。リンクだけの段落・短い英字・末尾の「【レーベル】品番」は省く
+function paragraphs(html) {
+  const doc = htmlDoc(html);
+  doc.querySelectorAll('noscript, script, style, button').forEach((el) => el.remove()); // プレイヤー切り替えの案内などは説明ではない
+  const out = [...doc.querySelectorAll('p')]
+    .filter((p) => !p.querySelector('iframe') && !linkOnly(p))
+    .map((p) => p.textContent.replace(/\s+/g, ' ').trim())
+    .filter((t) => t.length > 1 && !/^(links?v?\d*|link\s*\|.*|download|streaming|mirror\s*\d*|[a-z]{1,12}\d*|no playback sources available.*)$/i.test(t));
+  if (out.length) out[out.length - 1] = out[out.length - 1].replace(/\s*(?:【[^】]*】)?\s*(?=[A-Z0-9_-]*\d)[A-Z]{2,}[A-Z0-9]*(?:[-_][A-Z0-9]+)+\s*$/i, '').trim();
+  return out.filter(Boolean).join(' ');
+}
+const getJson = async (url) => {
+  const res = await fetch(url, { referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(15000) });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  return res.json();
+};
+// 画像を読んで、16:9 に切り抜いたときの横幅を返す（読めなければ 0）
+const probeImage = (u) => new Promise((ok) => {
+  if (!u) return ok(0);
+  const im = new Image();
+  const t = setTimeout(() => ok(0), 10000);
+  im.referrerPolicy = 'no-referrer';
+  im.onload = () => { clearTimeout(t); ok(Math.min(im.naturalWidth, Math.round(im.naturalHeight * 16 / 9))); };
+  im.onerror = () => { clearTimeout(t); ok(0); };
+  im.src = u;
+});
+// 品番からレーベル公式の大きい画像の URL（PWA の details/previews.js と同じ規則）
+function officialImage(rawCode) {
+  const m = String(rawCode || '').normalize('NFKC').toUpperCase().replace(/[_-]DL$/, '')
+    .match(/^([A-Z]{2,8})[-_ ]?([A-Z]{0,6}[-_]?\d{2,8})$/);
+  if (!m) return '';
+  const code = m[1].toLowerCase() + '-' + m[2].toLowerCase().replace(/_/g, '-');
+  return `https://img.mensrush.tv/goods/${code}_dl/${code}_dl.webp`;
+}
+async function bestImage(cands) {
+  const list = [...new Set(cands.filter(Boolean))];
+  const sizes = await Promise.all(list.map(probeImage));
+  let best = '', w = 0;
+  list.forEach((u, k) => { if (sizes[k] > w) { w = sizes[k]; best = u; } });
+  return best;
+}
+async function fetchInfo(row) {
+  let d = '', i = '', hit = false;
+  if (row.code) {
+    const url = new URL(OTOKOKI + 'posts');
+    url.searchParams.set('search', row.code);
+    url.searchParams.set('per_page', '5');
+    url.searchParams.set('_fields', 'title,content,featured_media');
+    const re = codeRe(row.code);
+    const post = (await getJson(url)).find((p) => re.test(plainUpper(p.title.rendered + '\n' + p.content.rendered)));
+    if (post) {
+      hit = true;
+      d = paragraphs(post.content.rendered);
+      if (post.featured_media) {
+        try { i = safeUrl((await getJson(`${OTOKOKI}media/${post.featured_media}?_fields=source_url`)).source_url) || ''; } catch { /* 画像なし */ }
+      }
+    }
+  }
+  if (!d) {
+    for (const s of row.src || []) {
+      try {
+        const url = new URL('wp-json/wp/v2/posts/' + s.p, s.u.endsWith('/') ? s.u : s.u + '/');
+        url.searchParams.set('_fields', 'content');
+        d = paragraphs(((await getJson(url)).content || {}).rendered);
+        if (d) break;
+      } catch { /* 次の掲載元 */ }
+    }
+  }
+  const thumb = (row.thumb && safeUrl(row.thumb)) || '';
+  const best = await bestImage([thumb, i, officialImage(row.code)]);
+  return { d: d.slice(0, 400), i: best !== thumb ? best : '', ok: hit || !!d };
+}
+function infoOf(row) {
+  if (infoMem.has(row.key)) return infoMem.get(row.key);
+  const saved = readLs(LS_INFO)[row.key];
+  let p;
+  if (saved && Date.now() - saved.t < (saved.ok ? 14 : 3) * 24 * 3600 * 1000) p = Promise.resolve(saved);
+  else {
+    p = fetchInfo(row).then((v) => {
+      const all = readLs(LS_INFO);
+      all[row.key] = { ...v, t: Date.now() };
+      const keep = new Set(items.map((r) => r.key));
+      for (const k of Object.keys(all)) if (!keep.has(k)) delete all[k];
+      try { localStorage.setItem(LS_INFO, JSON.stringify(all)); } catch { /* 諦める */ }
+      return v;
+    }, (e) => { infoMem.delete(row.key); throw e; });
+  }
+  infoMem.set(row.key, p);
+  return p;
+}
+// 一覧を開いたら、まだの動画のぶんを裏で 1 件ずつ取っておく（フォーカスしたときにすぐ出せるように）
+let warming = false;
+const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
+async function warmInfo() {
+  if (warming) return;
+  warming = true;
+  try {
+    for (const r of [...new Set(rows.flatMap((x) => x.list))]) {
+      while (!$('player').hidden) await sleep(3000); // 再生中は通信を譲る
+      if (infoMem.has(r.key)) continue;
+      try { await infoOf(r); } catch { /* 次へ */ }
+      await sleep(150);
+    }
+  } finally { warming = false; }
 }
 
 async function fetchEmbeds(row) {

@@ -9,8 +9,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap">
-<link rel="stylesheet" href="style.css?v=14">
-<script type="module" src="app.js?v=15"></script>
+<link rel="stylesheet" href="style.css?v=15">
+<script type="module" src="app.js?v=16"></script>
 </head>
 <body>
 <main id="pair" hidden>
@@ -24,15 +24,15 @@
     <img class="hero-img" id="hero-img" alt="">
     <div class="hero-shade"></div>
     <header class="top">
-      <div class="logo">Video Finder <span class="muted" id="count"></span></div>
       <div class="actions">
-        <button id="reload" class="btn">更新</button>
-        <button id="unpair" class="btn">接続を解除</button>
+        <button id="reload" class="btn icon" aria-label="更新"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.65 6.35A7.95 7.95 0 0 0 12 4a8 8 0 1 0 7.75 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg></button>
+        <button id="unpair" class="btn" hidden>接続を解除</button>
       </div>
     </header>
     <div class="hero-body">
       <div class="hero-meta" id="hero-meta"></div>
       <h2 class="hero-title" id="hero-title"></h2>
+      <p class="hero-desc" id="hero-desc"></p>
       <div class="hero-sub" id="hero-sub"></div>
     </div>
   </section>
