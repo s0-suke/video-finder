@@ -1,5 +1,5 @@
 /* テレビ（1920×1080 前後、WebView）向け。影・ぼかしは使わない（安い機種の GPU が弱い）。動きは transform・opacity の短いものだけ */
-:root { --bg: #0f1114; --surface: rgba(255,255,255,.1); --text: #e8eaed; --muted: #9aa0a6; --accent: #a8c7fa; }
+:root { --ease: cubic-bezier(.2,0,0,1); --bg: #0f1114; --surface: rgba(255,255,255,.1); --text: #e8eaed; --muted: #9aa0a6; --accent: #a8c7fa; }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--text); font-family: "Noto Sans JP", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
 body { overflow: hidden; }
@@ -10,7 +10,7 @@ h1 { font-size: 30px; margin: 0 0 14px; font-weight: 500; }
 #pair { padding: 40px 56px; } /* 端が切れる TV でも収まるよう、上下 5%・左右 5% ほど空ける */
 .lead { font-size: 18px; line-height: 1.7; max-width: 760px; color: var(--muted); }
 .code { font-size: 88px; letter-spacing: 14px; font-weight: 500; font-variant-numeric: tabular-nums; margin: 28px 0; color: var(--text); }
-.btn { font-size: 13px; font-weight: 500; padding: 7px 18px; border-radius: 999px; border: 0; background: rgba(40,42,46,.82); color: var(--text); transition: transform .12s ease-out; }
+.btn { font-size: 13px; font-weight: 500; padding: 7px 18px; border-radius: 999px; border: 0; background: rgba(40,42,46,.82); color: var(--text); transition: transform .2s var(--ease), background-color .15s ease-out, color .15s ease-out; }
 .btn:focus { outline: none; background: #fff; color: #111; transform: scale(1.06); }
 
 /* ---- 一覧（ヒーロー＋横並びの列） ---- */
@@ -18,10 +18,15 @@ h1 { font-size: 30px; margin: 0 0 14px; font-weight: 500; }
 /* 紹介欄: 右上に 16:9 の大きいサムネイル。下のぼかしはカードの列の裏まで伸ばし、画像を大きく見せたまま列になじませる */
 .hero { position: absolute; left: 0; right: 0; top: 0; height: 460px; overflow: hidden; }
 /* 画像そのものの左と下の縁を透明に溶かす（暗い板を重ねるだけだと、画像の端が線になって見える） */
-.hero-img { position: absolute; right: 0; top: 0; width: 74%; aspect-ratio: 16 / 9; object-fit: cover; opacity: 0; transition: opacity .25s;
+.hero-pic { position: absolute; right: 0; top: 0; width: 74%; aspect-ratio: 16 / 9;
   -webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0,0,0,.35) 18%, #000 46%), linear-gradient(180deg, #000 42%, rgba(0,0,0,.45) 72%, transparent 100%);
   -webkit-mask-composite: source-in; mask-composite: intersect; }
-.hero-img.on { opacity: 1; }
+/* 切り替え: 新しい画像は押した向きから少しすべり込み、わずかに縮みながらフェードで重なる。前の画像はその下で消える */
+.hero-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0;
+  transform: translateX(var(--dx, 0)) scale(1.03); will-change: opacity, transform;
+  transition: opacity .38s ease-out, transform .62s var(--ease); }
+.hero-img.on { opacity: 1; transform: none; }
+.hero-img.off { opacity: 0; transform: none; transition: opacity .32s ease-in .08s; }
 /* 文字の読みやすさのため、左側だけ少し暗くする（端の線ができないよう、画面の端から端まで滑らかに） */
 .hero-shade { position: absolute; inset: 0;
   background: linear-gradient(90deg, rgba(15,17,20,.92) 0%, rgba(15,17,20,.7) 30%, rgba(15,17,20,.25) 50%, rgba(15,17,20,0) 64%); }
@@ -38,11 +43,11 @@ h1 { font-size: 30px; margin: 0 0 14px; font-weight: 500; }
 .hero-sub:empty { display: none; }
 .state { position: absolute; left: 48px; top: 32px; right: 120px; font-size: 13px; margin: 0; } /* 更新中・エラー。ロゴを消して空いた左上に出す */
 .rows { position: absolute; left: 0; right: 0; top: 278px; bottom: 0; overflow: hidden; }
-.rows-inner { transition: transform .18s ease-out; }
+.rows-inner { transition: transform .32s var(--ease); will-change: transform; }
 .row { overflow: hidden; padding: 0 0 6px; }
 .row h3 { font-size: 15px; font-weight: 500; margin: 8px 48px 2px; color: #dadce0; }
 .row h3 .muted { font-size: 12px; margin-left: 6px; }
-.track { display: flex; gap: 16px; padding: 10px 48px 4px; width: max-content; transition: transform .18s ease-out; }
+.track { display: flex; gap: 16px; padding: 10px 48px 4px; width: max-content; transition: transform .3s var(--ease); will-change: transform; }
 .card { flex: 0 0 196px; display: block; text-align: left; padding: 0; border: 0; background: none; color: var(--text); }
 .card .thumb { position: relative; width: 196px; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: #1f2226; outline: 2px solid transparent; outline-offset: 3px; }
 .card .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -50,7 +55,8 @@ h1 { font-size: 30px; margin: 0 0 14px; font-weight: 500; }
 .card:focus { outline: none; }
 .card:focus .thumb { outline-color: #fff; transform: scale(1.05); }
 .card:focus .t { color: var(--text); }
-.card .thumb { transition: transform .14s ease-out; }
+.card .thumb { transition: transform .24s var(--ease), outline-color .18s ease-out; }
+.card .t { transition: color .18s ease-out; }
 .card .prog { position: absolute; left: 10px; right: 10px; bottom: 8px; height: 3px; border-radius: 2px; background: rgba(255,255,255,.35); }
 .card .prog b { display: block; height: 100%; border-radius: 2px; background: #fff; }
 

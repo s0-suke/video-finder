@@ -205,6 +205,7 @@ function focusAt(r, c) {
   if (!rows.length || !items.length) { $('reload').focus(); return; }
   r = Math.max(0, Math.min(rows.length - 1, r));
   c = Math.max(0, Math.min(rows[r].list.length - 1, c));
+  const dir = r === cur.r ? Math.sign(c - cur.c) : 0; // 横に動いたときだけ、紹介欄をその向きからすべらせる
   cur.r = r; cur.c = c;
   colMem.set(rows[r].id, c);
   const card = cardAt(r, c);
@@ -217,41 +218,73 @@ function focusAt(r, c) {
   const pad = track.firstElementChild.offsetLeft;
   const max = Math.max(0, track.scrollWidth - rowEl.clientWidth);
   track.style.transform = `translateX(${-Math.min(max, card.offsetLeft - pad)}px)`;
-  setHero(rows[r].list[c]);
+  setHero(rows[r].list[c], dir);
 }
 const focusCard = () => focusAt(cur.r, cur.c);
 
 let heroTimer = 0;
 let heroKey = '';
-function heroImage(src) {
-  const img = $('hero-img');
-  if (img.dataset.src === src) return;
-  img.dataset.src = src;
-  img.classList.remove('on');
-  if (src) { img.onload = () => img.classList.add('on'); img.src = src; } else img.removeAttribute('src');
+let heroAt = 0;   // 前に紹介欄を替えようとした時刻（押し続けているかの判定）
+const EASE = 'cubic-bezier(.2,0,0,1)';   // 動きのカーブ（Material の emphasized decelerate。速く動き出し、ゆっくり止まる）
+// 大きな画像の切り替え: 新しい画像を読み終えて（decode）から、押した方向から少しすべり込ませつつ前の画像の上にフェードで重ねる。
+// 読み終わる前に重ねると、テレビでは描画が一瞬止まってカクつくため。
+function heroImage(src, dx = 0) {
+  const box = $('hero-pic');
+  if (box.dataset.src === src) return;
+  box.dataset.src = src;
+  const retire = (keep) => [...box.children].forEach((o) => {
+    if (o === keep || o.classList.contains('off')) return;
+    o.classList.remove('on'); o.classList.add('off');
+    setTimeout(() => o.remove(), 450);
+  });
+  if (!src) return retire(null);
+  const img = new Image();
+  img.className = 'hero-img';
+  img.alt = '';
+  img.style.setProperty('--dx', `${dx}px`);
+  img.src = src;
+  const show = () => {
+    if (box.dataset.src !== src) return; // 待つ間に別の動画へ移った
+    box.appendChild(img);
+    retire(img);
+    requestAnimationFrame(() => requestAnimationFrame(() => img.classList.add('on')));
+  };
+  (img.decode ? img.decode() : new Promise((ok, ng) => { img.onload = ok; img.onerror = ng; }))
+    .then(show, () => { if (box.dataset.src === src) retire(null); });
 }
-function setHero(r) {
+function setHero(r, dir = 0) {
   clearTimeout(heroTimer);
-  // 方向キーを押し続けたときに毎回大きな画像を読まないよう、少し止まってから替える
+  // 1 回ずつ押したときはすぐ替える。押し続けているときは、止まってから替える（毎回大きな画像を読まない）
+  const now = performance.now();
+  const wait = now - heroAt < 220 ? 160 : 0;
+  heroAt = now;
   heroTimer = setTimeout(() => {
+    const same = heroKey === (r ? r.key : '');
     heroKey = r ? r.key : '';
     const thumb = (r && r.thumb && safeUrl(r.thumb)) || '';
     const saved = r ? readLs(LS_INFO)[r.key] : null;
-    heroImage((saved && saved.i) || thumb);
+    heroImage((saved && saved.i) || thumb, dir * 28);
     $('hero-desc').textContent = (saved && saved.d) || '';
     if (r) {
       prefetchEmbeds(r);
       infoOf(r).then((v) => {
         if (heroKey !== r.key) return;
-        if (v.i) heroImage(v.i);
-        $('hero-desc').textContent = v.d || '';
+        if (v.i) heroImage(v.i);   // 同じ動画の画像の差し替えは、すべらせずにフェードだけ
+        if ($('hero-desc').textContent !== (v.d || '')) {
+          $('hero-desc').textContent = v.d || '';
+          $('hero-desc').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' });
+        }
       }).catch(() => {});
     }
     $('hero-title').textContent = r ? (r.title || r.code || '') : '';
     $('hero-meta').textContent = r ? [r.code, isStudio(r.studio) ? r.studio : ''].filter(Boolean).join('　·　') : '';
     const rs = r && resume[r.key];
     $('hero-sub').textContent = rs && rs.d > 0 ? `▶ 続きから再生　${fmtTime(rs.p)} / ${fmtTime(rs.d)}` : '';
-  }, 120);
+    // 文字も同じ向きから少しすべり込ませる（画像より短く、先に落ち着く）
+    if (!same) $('hero-body').animate(
+      [{ opacity: 0, transform: `translateX(${dir * 14}px)` }, { opacity: 1, transform: 'none' }],
+      { duration: 300, easing: EASE });
+  }, wait);
 }
 
 // アプリ（PlayerActivity）が覚えている「続きから」を受け取る（アプリ 0.7 以降が、起動時と再生画面から戻ったときに呼ぶ）
