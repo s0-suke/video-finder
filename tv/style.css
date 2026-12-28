@@ -1,7 +1,7 @@
 /* テレビ（1920×1080 前後、WebView）向け。影・ぼかしは使わない（安い機種の GPU が弱い）。動きは transform・opacity の短いものだけ */
 :root { --ease: cubic-bezier(.2,0,0,1); --bg: #0f1114; --surface: rgba(255,255,255,.1); --text: #e8eaed; --muted: #9aa0a6; --accent: #a8c7fa; }
 * { box-sizing: border-box; }
-html, body { margin: 0; background: var(--bg); color: var(--text); font-family: "Noto Sans JP", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+html, body { margin: 0; background: var(--bg); color: var(--text); font-family: "Inter", "Noto Sans JP", system-ui, sans-serif; /* 欧文は Inter、日本語は Noto Sans JP */ -webkit-font-smoothing: antialiased; }
 body { overflow: hidden; }
 button, input { font-family: inherit; } /* ボタンは既定で文字の種類を受け継がないため */
 [hidden] { display: none !important; }
