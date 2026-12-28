@@ -45,7 +45,7 @@ export async function initCrawler() {
 // （以前は初回だけだったので、あとから既定に足しても、既に使っている端末には届かなかった）
 // 利用者が削除したサイトは、覚えているので戻さない。
 // 既定から外したサイト。自動で登録した端末からは、収集データごと削除する
-const RETIRED_SITES = ['https://ayorstudios.com/', 'https://bentleyrace.com/'];
+const RETIRED_SITES = ['https://ayorstudios.com/', 'https://bentleyrace.com/', 'https://www.gayporntube.com/'];
 
 async function seedDefaultSites() {
   let seeded = await db.kvGet('seededDefaults', null);

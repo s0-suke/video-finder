@@ -71,7 +71,6 @@ export const DEFAULT_SITES = [
   'https://poapan.xyz/',
   'https://javboys.com/',
   'https://justthegays.com/',
-  'https://www.gayporntube.com/',
 ];
 
 export const state = {

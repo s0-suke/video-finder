@@ -6,9 +6,16 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.27.0';
+export const VERSION = '1.28.0';
 
 export const CHANGELOG = [
+  {
+    version: '1.28.0',
+    date: '2026-12-29',
+    items: [
+      'gayporntube.com を最初から登録する掲載元から外しました（自動で登録された分は収集データごと消えます。設定から追加すれば使えます）',
+    ],
+  },
   {
     version: '1.27.0',
     date: '2026-12-29',
