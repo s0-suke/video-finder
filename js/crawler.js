@@ -40,11 +40,20 @@ export async function initCrawler() {
 // 既定のサイトを登録する。「登録したことのある既定のサイト」を覚えておき、まだのものだけを足す。
 // （以前は初回だけだったので、あとから既定に足しても、既に使っている端末には届かなかった）
 // 利用者が削除したサイトは、覚えているので戻さない。
+// 既定から外したサイト。自動で登録した端末からは、収集データごと削除する
+const RETIRED_SITES = ['https://ayorstudios.com/', 'https://bentleyrace.com/'];
+
 async function seedDefaultSites() {
   let seeded = await db.kvGet('seededDefaults', null);
   if (!seeded) {
     // 古い版から上がってきた端末: 初期化済みなら、そのときの既定 3 つは登録したことにする（削除されていても戻さない）
     seeded = (await db.kvGet('initialized', false)) || state.sites.length ? LEGACY_DEFAULTS.slice() : [];
+  }
+  for (const u of RETIRED_SITES.filter((x) => seeded.includes(x))) {
+    const site = state.sites.find((s) => s.url === u);
+    if (site) await removeSite(site.id);
+    seeded = seeded.filter((x) => x !== u); // 利用者があとで自分で追加した場合は消さない
+    await db.kvSet('seededDefaults', seeded);
   }
   const todo = DEFAULT_SITES.filter((u) => !seeded.includes(u));
   if (!todo.length && (await db.kvGet('seededDefaults', null))) return;
@@ -141,7 +150,7 @@ async function crawlPages(site, start, { stopWhenKnown, track, maxPage = Infinit
     site.progress = { page: Math.max(page, site.backfillDone ? 0 : site.backfillPage || 0), total: IS_TV ? Math.min(total, maxPage) : total };
     emit('progress');
     const { data, totalPages } = await wpGet(site.url, siteKind(site).type, {
-      per_page: PER_PAGE, page, _fields: listFields(site), ...siteKind(site).query,
+      per_page: PER_PAGE, page, _fields: listFields(site),
     });
     total = totalPages;
     if (!data.length) break;

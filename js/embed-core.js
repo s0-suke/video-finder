@@ -24,6 +24,3 @@ export function videopackUrls(html) {
 
 /** iframe ではなく、そのまま再生する動画ファイルの URL か */
 export const isMediaFile = (u) => /\.(mp4|m3u8|webm)(\?|#|$)/i.test(String(u || ''));
-
-/** 動画ファイルは https で読む（http のままだとブラウザや TV アプリが止める） */
-export const secureMedia = (u) => (u && isMediaFile(u) ? u.replace(/^http:/i, 'https:') : u);

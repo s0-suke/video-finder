@@ -6,9 +6,16 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.25.0';
+export const VERSION = '1.26.0';
 
 export const CHANGELOG = [
+  {
+    version: '1.26.0',
+    date: '2026-12-29',
+    items: [
+      'AYOR Studios と Bentley Race を掲載元から外しました（収集した分も消えます）',
+    ],
+  },
   {
     version: '1.25.0',
     date: '2026-12-29',

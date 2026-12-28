@@ -8,7 +8,7 @@
 //   アプリの再生画面で流す（window.vfNative に watch を送る）。数秒で拾えなければ iframe をそのまま見せる。
 
 import { SYNC_URL, newPairCode, normalizeSecret, docIdOf, keyOf, decryptDoc } from '../js/sync-core.js';
-import { scriptPlayerOf, videopackUrls, isMediaFile, secureMedia } from '../js/embed-core.js';
+import { scriptPlayerOf, videopackUrls, isMediaFile } from '../js/embed-core.js';
 import { siteKind, siteRegion } from '../js/site-kinds.js';
 
 const LS_SECRET = 'vf-tv-secret';
@@ -381,7 +381,7 @@ function parseEmbeds(html, base) {
     ...[...doc.querySelectorAll('div[id^="07b"]')].map((d) => scriptPlayerOf(d.id)), // スクリプトが差し込む hqq.tv
     ...videopackUrls(html).map((u) => safeUrl(u, base)), // 動画ファイルの直リンク
     ...[...doc.querySelectorAll('video[src], video source[src]')].map((v) => safeUrl(v.getAttribute('src'), base)),
-  ].filter(Boolean).map(secureMedia);
+  ].filter(Boolean);
 }
 
 // プレイヤー一覧の保存（動画ごと）。開くたびに掲載元の記事を取りにいかずに済むようにする。
@@ -403,10 +403,7 @@ function forgetEmbeds(key) {
   const all = readLs(LS_EMBEDS);
   if (all[key]) { delete all[key]; localStorage.setItem(LS_EMBEDS, JSON.stringify(all)); }
 }
-// 動画の URL に期限があるサイトは、保存を使わず毎回取り直す
-const isVolatile = (row) => (row.src || []).some((s) => siteKind(s.u).volatile);
 function cachedEmbeds(row) {
-  if (isVolatile(row)) return fetchEmbeds(row);
   if (embedMem.has(row.key)) return embedMem.get(row.key);
   const saved = readLs(LS_EMBEDS)[row.key];
   let p;

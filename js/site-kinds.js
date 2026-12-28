@@ -6,10 +6,6 @@ const STANDARD = { type: 'posts', tagTax: 'tags', catTax: 'categories', tagField
 
 const KINDS = {
   'justthegays.com': { type: 'video', tagTax: 'video_tag', catTax: 'video_category', tagField: 'video_tag', catField: 'video_category', region: 'overseas' },
-  // スタジオ公式サイト。無料の予告編・舞台裏映像が付くカテゴリだけを取る。タグは出演者名ではないので使わない。
-  'ayorstudios.com': { ...STANDARD, tagField: null, catField: null, region: 'overseas', query: { categories: '17,34' } }, // SCENES, DVD
-  // bentleyrace の動画 URL は署名付きで 30 分で切れる（volatile: 本文を毎回取り直す）
-  'bentleyrace.com': { ...STANDARD, tagField: null, catField: null, region: 'overseas', query: { categories: '528' }, volatile: true }, // Behind the scenes
 };
 
 /** サイト（URL 文字列、または { url }）の持ち方。知らないサイトは標準の投稿 */
@@ -32,5 +28,5 @@ export function termIds(site, raw) {
 /** 取得するフィールド（_fields）。標準と同じ形にそろえるため、独自のフィールド名も含める */
 export function listFields(site) {
   const k = siteKind(site);
-  return ['id', 'date', 'link', 'title', 'featured_media', k.tagField, k.catField].filter(Boolean).join(',');
+  return `id,date,link,title,featured_media,${k.tagField},${k.catField}`;
 }
