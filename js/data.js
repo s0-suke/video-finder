@@ -70,6 +70,8 @@ export const DEFAULT_SITES = [
   'https://poapan.xyz/',
   'https://javboys.com/',
   'https://justthegays.com/',
+  'https://ayorstudios.com/',
+  'https://bentleyrace.com/',
 ];
 
 export const state = {

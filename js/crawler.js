@@ -141,7 +141,7 @@ async function crawlPages(site, start, { stopWhenKnown, track, maxPage = Infinit
     site.progress = { page: Math.max(page, site.backfillDone ? 0 : site.backfillPage || 0), total: IS_TV ? Math.min(total, maxPage) : total };
     emit('progress');
     const { data, totalPages } = await wpGet(site.url, siteKind(site).type, {
-      per_page: PER_PAGE, page, _fields: listFields(site),
+      per_page: PER_PAGE, page, _fields: listFields(site), ...siteKind(site).query,
     });
     total = totalPages;
     if (!data.length) break;

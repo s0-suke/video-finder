@@ -5,9 +5,10 @@ import { state } from './data.js';
 import { wpGet } from './wp.js';
 import { siteKind } from './site-kinds.js';
 import { safeUrl } from './matching.js';
-import { scriptPlayerOf, videopackUrls } from './embed-core.js';
+import { scriptPlayerOf, videopackUrls, secureMedia } from './embed-core.js';
 
-const CONTENT_VERSION = 8; // 取り出し方を変えたら上げる（古いキャッシュを取り直す）
+const CONTENT_VERSION = 9;
+const VOLATILE_MS = 20 * 60 * 1000; // 期限付き URL のサイトは、これより古い本文を取り直す // 取り出し方を変えたら上げる（古いキャッシュを取り直す）
 
 // URL は掲載元の投稿 URL を基準に解決し、http(s) 以外（javascript: など）は捨てる。
 // 遅延読み込みプラグインの data-src / data-lazy-src を優先する
@@ -32,7 +33,7 @@ export function parseContent(html, base) {
     // 動画ファイル直リンク（justthegays の [videopack]URL[/videopack]、video / source タグ）
     ...videopackUrls(html).map((u) => safeUrl(u, base)),
     ...[...doc.querySelectorAll('video[src], video source[src]')].map((v) => safeUrl(v.getAttribute('src'), base)),
-  ].filter(Boolean))];
+  ].filter(Boolean).map(secureMedia))];
   const images = [...doc.querySelectorAll('img')]
     .map((img) => srcOf(img, base))
     .filter((src) => src && !/emoji|gravatar|icon|logo|banner/i.test(src));
@@ -48,7 +49,9 @@ const inflight = new Map(); // post.key -> 取得中の Promise（詳細シー�
 
 // post に embeds / images / description を付けて返す
 export function loadContent(post) {
-  if (post.contentVersion === CONTENT_VERSION) return Promise.resolve(post);
+  const site = state.sites.find((s) => s.id === post.siteId);
+  const expired = siteKind(site).volatile && Date.now() - (post.contentAt || 0) > VOLATILE_MS;
+  if (post.contentVersion === CONTENT_VERSION && !expired) return Promise.resolve(post);
   if (!inflight.has(post.key)) {
     inflight.set(post.key, fetchContent(post).finally(() => inflight.delete(post.key)));
   }
@@ -62,7 +65,7 @@ async function fetchContent(post) {
   // 収集で更新された最新の行に、本文由来の項目だけを足して保存する（古いコピーで上書きしない）
   const latest = state.posts.get(post.key) || post;
   for (const p of new Set([latest, post])) {
-    Object.assign(p, parsed, { contentVersion: CONTENT_VERSION });
+    Object.assign(p, parsed, { contentVersion: CONTENT_VERSION, contentAt: Date.now() });
     if (!p.thumb && parsed.images.length) p.thumb = parsed.images[0];
   }
   await db.put('posts', latest);

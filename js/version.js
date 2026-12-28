@@ -6,9 +6,16 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.24.0';
+export const VERSION = '1.25.0';
 
 export const CHANGELOG = [
+  {
+    version: '1.25.0',
+    date: '2026-12-29',
+    items: [
+      '海外のスタジオ公式サイト AYOR Studios と Bentley Race を追加しました（無料の予告編と舞台裏映像）',
+    ],
+  },
   {
     version: '1.24.0',
     date: '2026-12-29',
