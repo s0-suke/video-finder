@@ -6,9 +6,16 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.29.0';
+export const VERSION = '1.29.1';
 
 export const CHANGELOG = [
+  {
+    version: '1.29.1',
+    date: '2026-12-29',
+    items: [
+      'iPhone アプリ版の設定に ThePornDB の API トークンを入れる欄が出ていなかったのを直しました。「トークンを入力」を押すと入力できます',
+    ],
+  },
   {
     version: '1.29.0',
     date: '2026-12-29',

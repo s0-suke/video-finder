@@ -265,6 +265,13 @@ export async function runSelftest() {
     assert(sync.querySelector('[data-act="new"], [data-act="tv"]'), 'テレビと同期のボタンがない');
   });
 
+  await check('設定: ThePornDB のトークンをボタンから入れられる', async () => {
+    const el = $('[data-section="performers"]');
+    assert(el?.querySelector('[data-act="save"]'), '入力のボタンがない');
+    // iPhone アプリ版は入力欄を描かないので、置かない
+    assert(!$('#settings-extra input:not([type="file"]):not([type="checkbox"])'), '設定に入力欄がある（アプリ版に出ない）');
+  });
+
   await check('既定のサイトを登録済みとして覚えている（あとから既定に足したサイトを、一度だけ登録するため）', async () => {
     const seeded = await db.kvGet('seededDefaults', null);
     assert(Array.isArray(seeded), 'seededDefaults が記録されていない');

@@ -120,16 +120,16 @@ export async function init() {
     id: 'performers',
     title: '海外の出演者（ThePornDB）',
     render(el) {
+      // 入力欄は置かず prompt() で受ける（iPhone アプリ版の設定画面は、ボタンと文だけを読み取って描く）
       el.innerHTML = `
         <div class="status" data-status>${esc(status || (saved ? 'トークンは保存済みです' : 'API トークンを入れると、justthegays.com の出演者を照合します'))}</div>
-        <input type="password" data-token autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="ThePornDB の API トークン" placeholder="${saved ? '保存済み（変えるときだけ入力）' : 'API トークン'}" style="width:100%;margin:8px 0">
         <div class="btn-row">
-          <button class="btn" data-act="save">保存</button>
+          <button class="btn" data-act="save">${saved ? 'トークンを変える' : 'トークンを入力'}</button>
           <button class="btn danger" data-act="delete" style="margin-left:auto">トークンを消す</button>
         </div>`;
       el.querySelector('[data-act="save"]').onclick = async () => {
-        const v = el.querySelector('[data-token]').value.trim();
-        if (!v) return toast('トークンを入力してください');
+        const v = (prompt('ThePornDB の API トークンを貼り付けてください') || '').trim();
+        if (!v) return;
         await db.kvSet('tpdbToken', v);
         saved = true; failedAt = 0; generation++; status = '';
         this.render(el);
