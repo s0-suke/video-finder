@@ -12,7 +12,7 @@ export function normalizeNameMap(obj, { numericKeys = false } = {}) {
   const out = {};
   if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return out;
   for (const [k, v] of Object.entries(obj)) {
-    if (!k || (numericKeys && !/^\d+$/.test(k))) continue;
+    if (!k || (numericKeys && !/^-?\d+$/.test(k))) continue;
     out[k] = str(v) || k;
   }
   return out;

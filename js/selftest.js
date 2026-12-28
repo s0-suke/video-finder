@@ -167,6 +167,7 @@ export async function runSelftest() {
   await check('出演者: 3 列の正方形グリッドで並ぶ', async () => {
     await tab('actors');
     assert(visible('#view-actors'), '出演者のページが出ない');
+    $('#actors-chips [data-reset]')?.click(); // 前に選んだ絞り込み（海外など）が残っていると、後の確認が失敗する
     await until(() => allActors().length > 0 && $$('#actors-list .ag-card').length > 0, 20000);
     const cs = $$('#actors-list .ag-card');
     assert(cs.length > 0, 'カードがない');
@@ -178,7 +179,7 @@ export async function runSelftest() {
   });
 
   await check('出演者: 検索で名前を絞り込める', async () => {
-    const a = allActors().find((x) => x.count > 0 && x.display.length >= 2);
+    const a = allActors().find((x) => !x.overseas && x.count > 0 && x.display.length >= 2);
     await typeInto('#aq', a.display);
     assert($$('#actors-list .ag-card').length >= 1, `「${a.display}」で 0 件`);
     $('#aq-clear').click();

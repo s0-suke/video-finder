@@ -13,6 +13,7 @@ import { initAnalytics, trackView } from './analytics.js';
 import { initActors } from './actors.js';
 import { initRelease, loadRelease, collectRelease } from './release.js';
 import * as version from './version.js';
+import * as performers from './performers.js';
 import { initSheet, hide as hideSheet } from './ui/sheet.js';
 import { initSettings, openSettings } from './ui/settings.js';
 import { initTabbar, pageOf, switchHash, renderTabs } from './ui/tabbar.js';
@@ -85,7 +86,7 @@ async function boot() {
   await Promise.all([loadAll(), loadRelease()]);
   rebuild();
   await initCrawler();
-  await Promise.all([favorites.init().then(() => sync.init()), history.init(), player.init(), details.init(), initRelease(), initActors(), initAnalytics()]);
+  await Promise.all([favorites.init().then(() => sync.init()), history.init(), player.init(), details.init(), initRelease(), initActors(), initAnalytics(), performers.init()]);
 
   version.init();
   initSheet();
@@ -110,7 +111,10 @@ async function boot() {
   addEventListener('hashchange', route);
 
   // 各サイトの収集が終わってから、発売日の目安（otokoki）の差分を取る
-  const auto = () => maybeAutoCollect().then(() => collectRelease()).then(() => repairCodes());
+  const auto = () => {
+    performers.matchPerformers(); // 収集と並行して、海外の出演者を照合する
+    return maybeAutoCollect().then(() => collectRelease()).then(() => repairCodes());
+  };
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') auto(); });
   setInterval(auto, 60 * 1000);
   auto();

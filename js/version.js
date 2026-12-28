@@ -6,9 +6,16 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.28.0';
+export const VERSION = '1.29.0';
 
 export const CHANGELOG = [
+  {
+    version: '1.29.0',
+    date: '2026-12-29',
+    items: [
+      '海外の出演者に対応しました。設定で ThePornDB の API トークンを入れると、justthegays.com の新しい側を照合し、出演者タブの「海外」に並びます',
+    ],
+  },
   {
     version: '1.28.0',
     date: '2026-12-29',

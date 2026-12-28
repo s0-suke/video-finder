@@ -54,6 +54,8 @@ const SHELL = [
   './js/ui/favs.js',
   './js/site-kinds.js',
   './js/sitemap.js',
+  './js/performers.js',
+  './js/performers-core.js',
   './js/studio-favs.js',
   './js/ui/actors.js',
   './js/ui/tabbar.js',

@@ -15,7 +15,7 @@ const TABS = ['home', 'actors', 'history', 'favs', 'settings'];
 export function pageOf(hash = location.hash) {
   const h = hash.replace(/^#/, '');
   if (TABS.includes(h)) return h;
-  if (/^actor\/\d+$/.test(h)) return 'actor';
+  if (/^actor\/-?\d+$/.test(h)) return 'actor';
   return 'home';
 }
 

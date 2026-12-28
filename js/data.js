@@ -22,7 +22,7 @@ const infoCache = new WeakMap();
 function infoOf(p) {
   let c = infoCache.get(p);
   if (!c) {
-    const tags = p.tags || [];
+    const tags = p.perf ? [...(p.tags || []), ...p.perf] : p.tags || []; // perf: 照合した海外の出演者（performers.js）
     c = {
       key: p.key, siteId: p.siteId, code: p.code, title: p.title, tags, group: p.group,
       codes: p.solo ? [] : codesOf(p.title || '', tags, p.code), tkey: p.solo ? null : titleKeyOf(p.title), grams: null, cands: null, hay: null, rkey: p.solo ? '' : undefined,
@@ -313,7 +313,7 @@ function* build() {
     // まとまった投稿とスタジオが前回と同じなら、タグ・検索用の文字列などを使い回す
     let m = groupMemo.get(key);
     if (!m || m.studio !== studio || !sameRows(rows, m.rows)) {
-      const rawTags = [...new Set(rows.flatMap((r) => r.tags))];
+      const rawTags = [...new Set(rows.flatMap((r) => (r.perf ? [...r.tags, ...r.perf] : r.tags)))];
       m = {
         rows, // groups の配列は rebuild ごとに作り直すので、そのまま持っておける
         studio,

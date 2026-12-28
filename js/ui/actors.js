@@ -32,7 +32,7 @@ export function gotoActor(id) {
 }
 
 export const actorIdFromHash = () => {
-  const m = location.hash.match(/^#actor\/(\d+)$/);
+  const m = location.hash.match(/^#actor\/(-?\d+)$/);
   return m ? +m[1] : null;
 };
 
@@ -184,7 +184,7 @@ export function mountActorGrid(container) {
 
 const AF_KEY = 'actorFilters';
 const af = (() => { try { return { mode: 'all', tag: 0, sort: 'count', ...JSON.parse(localStorage.getItem(AF_KEY) || '{}') }; } catch { return { mode: 'all', tag: 0, sort: 'count' }; } })();
-if (!['all', 'fav', 'named'].includes(af.mode)) af.mode = 'all';
+if (!['all', 'fav', 'named', 'overseas'].includes(af.mode)) af.mode = 'all';
 af.q = '';
 const saveAf = () => { try { const { q, ...rest } = af; localStorage.setItem(AF_KEY, JSON.stringify(rest)); } catch { /* 保存できなくても動く */ } };
 
@@ -198,7 +198,9 @@ function computeActors() {
   let r = searchActors(af.q, { minCount: 1 });
   if (af.mode === 'fav') r = r.filter((a) => isFavActor(a.id));
   if (af.mode === 'named') r = r.filter((a) => !a.anonymous); // 「172cm60kg20歳」のような名前のない出演者を除く
-  if (af.tag && tagSet) r = r.filter((a) => tagSet.has(a.id));
+  if (af.mode === 'overseas') r = r.filter((a) => a.overseas);
+  else if (af.mode !== 'fav') r = r.filter((a) => !a.overseas);
+  if (af.tag && tagSet && af.mode !== 'overseas') r = r.filter((a) => tagSet.has(a.id));
   if (af.sort === 'name') r = [...r].sort((a, b) => a.display.localeCompare(b.display, 'ja'));
   return r;
 }
@@ -209,6 +211,7 @@ function renderActorChips() {
     chip(af.mode === 'all' && !af.tag, 'data-reset', 'すべて') +
     chip(af.mode === 'fav', 'data-mode="fav"', '♥ お気に入り') +
     chip(af.mode === 'named', 'data-mode="named"', '名前あり') +
+    (af.mode === 'overseas' || allActors().some((a) => a.overseas) ? chip(af.mode === 'overseas', 'data-mode="overseas"', '海外') : '') +
     tags.map((t) => chip(af.tag === t.id, `data-tag="${t.id}"`, esc(t.name))).join('');
   const on = $('#actors-chips .chip.on:not([data-reset])');
   if (on) on.scrollIntoView({ inline: 'center', block: 'nearest' });
@@ -271,7 +274,7 @@ function initActors() {
 /** タブを開いたとき（route から） */
 export function openActors() {
   if (!actorsGrid) initActors();
-  const empty = !allActors().length;
+  const empty = !allActors().some((a) => !a.overseas);
   if (empty) {
     const note = $('#actors-note');
     note.textContent = '出演者の一覧を取得しています…（初回だけ）';
@@ -318,13 +321,13 @@ export function renderActorPage(id) {
       </div>
       ${(p.tags && p.tags.length) ? `<div class="ap-tags">${p.tags.map((t) => `<span class="dt-chip">${esc(t.name)}<small> ${t.n}</small></span>`).join('')}</div>` : ''}
       <div class="ap-stats">
-        <span><b>${cur.count.toLocaleString()}</b> 本 <small>otokoki の出演作</small></span>
+        ${cur.overseas ? '' : `<span><b>${cur.count.toLocaleString()}</b> 本 <small>otokoki の出演作</small></span>`}
         <span><b>${vids.length.toLocaleString()}</b> 本 <small>手元の動画</small></span>
         ${p.latest ? `<span><small>最新の出演作</small> ${esc(p.latest.slice(0, 10).replace(/-/g, '/'))}</span>` : ''}
       </div>
       <div class="ap-links">
         <button class="btn" type="button" data-act="search-words">名前で動画を探す</button>
-        ${cur.link ? `<a class="btn" href="${esc(cur.link)}" target="_blank" rel="noopener noreferrer">otokoki で見る ↗</a>` : ''}
+        ${cur.link ? `<a class="btn" href="${esc(cur.link)}" target="_blank" rel="noopener noreferrer">${cur.overseas ? 'ThePornDB' : 'otokoki'} で見る ↗</a>` : ''}
         <button class="btn ghost" type="button" data-act="set-photo">写真を設定</button>
         ${cur.custom && cur.custom.photo ? '<button class="btn ghost" type="button" data-act="clear-photo">写真を外す</button>' : ''}
         <input type="file" accept="image/*" id="ap-file" hidden>
@@ -371,7 +374,7 @@ export function initActorPage({ onBack }) {
     if (e.target.closest('[data-act="clear-photo"]')) return setCustom(+root.dataset.id, { photo: '' }).then(() => renderActorPage(+root.dataset.id));
     if (e.target.closest('[data-act="search-words"]')) {
       const a = getActor(+root.dataset.id);
-      if (a) showHome({ q: a.aliases.find((x) => x.length >= 2) || a.display });
+      if (a) showHome({ q: a.aliases.find((x) => x.length >= 2) || a.display, ...(a.overseas ? { region: 'overseas' } : {}) });
       return;
     }
     const q = e.target.closest('[data-qfav]');

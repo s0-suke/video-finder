@@ -32,6 +32,19 @@ const clean = (s) => String(s || '').replace(/^[_＿◆■●]+/, '').trim();
 
 // ───────────── 読み込み・索引 ─────────────
 
+/** 海外の出演者（performers.js が照合結果から作る）を入れ替える。写真の自分の登録は残す */
+export async function replaceOverseasActors(rows) {
+  const next = rows.map((r) => ({ ...r, custom: (state.actors.get(r.id) || {}).custom }));
+  const keep = new Set(next.map((r) => r.id));
+  const gone = [...state.actors.values()].filter((a) => a.overseas && !keep.has(a.id)).map((a) => a.id);
+  for (const id of gone) state.actors.delete(id);
+  if (gone.length) await db.deleteKeys('actors', gone);
+  await db.putAll('actors', next);
+  for (const r of next) state.actors.set(r.id, r);
+  resort();
+  emit('actors');
+}
+
 /** 保存済みの出演者を読み込む（起動時）。なければ空 */
 export async function initActors() {
   try {
@@ -68,7 +81,7 @@ export function syncIndex({ force = false, onProgress } = {}) {
   if (syncing) return syncing;
   syncing = (async () => {
     const last = await db.kvGet('actorIndexAt', 0);
-    if (!force && state.actors.size && Date.now() - last < INDEX_TTL) return false;
+    if (!force && sorted.some((a) => !a.overseas) && Date.now() - last < INDEX_TTL) return false;
     const rows = [];
     for (let page = 1, total = 1; page <= total; page++) {
       const { data, totalPages } = await wpGet(OTOKOKI, 'categories', {
@@ -138,6 +151,7 @@ const inflight = new Map(); // id -> Promise
 export function enrich(id, mode = 'brief') {
   const a = state.actors.get(+id);
   if (!a) return Promise.resolve(null);
+  if (a.overseas) return Promise.resolve(a); // 海外の出演者は performers.js が作る（otokoki にはいない）
   const have = a.profile;
   if (have && Date.now() - have.at < PROFILE_TTL && (mode === 'brief' || have.full)) return Promise.resolve(a);
   const k = `${a.id}:${mode}`;
@@ -207,6 +221,7 @@ export const ageOf = (a) => a.age || (a.profile && a.profile.age) || null;
 
 /** 出演作の照合材料に当たる、手元の動画（新しい順。state.videos は新しい順）。照合材料がなければ [] */
 export function videosOf(a) {
+  if (a && a.overseas) return state.videos.filter((v) => v.sources.some((s) => s.perf && s.perf.includes(a.name)));
   const p = a && a.profile;
   if (!p || (!p.codes.length && !p.tkeys.length)) return [];
   const C = new Set(p.codes), T = new Set(p.tkeys);

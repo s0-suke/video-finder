@@ -5,7 +5,7 @@
 const STANDARD = { type: 'posts', tagTax: 'tags', catTax: 'categories', tagField: 'tags', catField: 'categories' };
 
 const KINDS = {
-  'justthegays.com': { type: 'video', tagTax: 'video_tag', catTax: 'video_category', tagField: 'video_tag', catField: 'video_category', region: 'overseas' },
+  'justthegays.com': { type: 'video', tagTax: 'video_tag', catTax: 'video_category', tagField: 'video_tag', catField: 'video_category', region: 'overseas', performers: true },
   // WordPress ではなく、公開の動画サイトマップから取る（sitemap.js）
   'gayporntube.com': { sitemap: true, region: 'overseas' },
 };
