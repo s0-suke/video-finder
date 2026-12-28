@@ -6,9 +6,16 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.22.1';
+export const VERSION = '1.23.0';
 
 export const CHANGELOG = [
+  {
+    version: '1.23.0',
+    date: '2026-12-29',
+    items: [
+      '掲載元に justthegays.com を追加した（動画ファイルをそのままアプリ内で再生できる）',
+    ],
+  },
   {
     version: '1.22.1',
     date: '2026-12-20',

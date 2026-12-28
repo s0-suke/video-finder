@@ -7,6 +7,7 @@
 import * as db from './db.js';
 import { state, emit, rebuild, rebuildAsync, saveSite, forgetPost, DEFAULT_SITES } from './data.js';
 import { wpGet } from './wp.js';
+import { siteKind, termIds, listFields } from './site-kinds.js';
 import { sleep, decodeEntities } from './util.js';
 import { IS_TV, TV_MAX_PAGE } from './tv.js';
 import { extractCode, stripCode, groupKey, pickStudio, safeUrl } from './matching.js';
@@ -87,8 +88,9 @@ const TERMS_VERSION = 2;
 // WordPress の投稿 1 件から、タイトル・品番・タグなど収集で決まる項目を作る（toPosts と repairCodes で共通）
 function postFields(site, key, p) {
   const title = decodeEntities(p.title && p.title.rendered);
-  const tags = (p.tags || []).map((id) => termCache.get(`${site.id}:${id}`)).filter(Boolean);
-  const cats = (p.categories || []).map((id) => termCache.get(`${site.id}:${id}`)).filter(Boolean);
+  const ids = termIds(site, p);
+  const tags = ids.tags.map((id) => termCache.get(`${site.id}:${id}`)).filter(Boolean);
+  const cats = ids.cats.map((id) => termCache.get(`${site.id}:${id}`)).filter(Boolean);
   const code = extractCode(title, tags);
   const clean = stripCode(title, code);
   return {
@@ -104,8 +106,8 @@ function postFields(site, key, p) {
 async function toPosts(site, raw, { backfill }) {
   const [media] = await Promise.all([
     resolveMedia(site, raw.map((p) => p.featured_media)),
-    resolveTerms(site, raw.flatMap((p) => p.tags || []), 'tags'),
-    resolveTerms(site, raw.flatMap((p) => p.categories || []), 'categories'),
+    resolveTerms(site, raw.flatMap((p) => termIds(site, p).tags), siteKind(site).tagTax),
+    resolveTerms(site, raw.flatMap((p) => termIds(site, p).cats), siteKind(site).catTax),
   ]);
   return raw.map((p) => {
     const key = `${site.id}:${p.id}`;
@@ -138,8 +140,8 @@ async function crawlPages(site, start, { stopWhenKnown, track, maxPage = Infinit
     // テレビは新しい側の TV_MAX_PAGE ページまでしか取らないので、% の分母もそこまでにする
     site.progress = { page: Math.max(page, site.backfillDone ? 0 : site.backfillPage || 0), total: IS_TV ? Math.min(total, maxPage) : total };
     emit('progress');
-    const { data, totalPages } = await wpGet(site.url, 'posts', {
-      per_page: PER_PAGE, page, _fields: 'id,date,link,title,featured_media,tags,categories',
+    const { data, totalPages } = await wpGet(site.url, siteKind(site).type, {
+      per_page: PER_PAGE, page, _fields: listFields(site),
     });
     total = totalPages;
     if (!data.length) break;
@@ -244,10 +246,10 @@ export async function repairCodes() {
       try {
         const ids = [...state.posts.values()].filter((p) => p.siteId === site.id && (p.termsV || 0) < TERMS_VERSION).map((p) => p.postId);
         for (let i = 0; i < ids.length; i += 100) {
-          const { data } = await wpGet(site.url, 'posts', { include: ids.slice(i, i + 100).join(','), per_page: 100, _fields: 'id,title,tags,categories' });
+          const { data } = await wpGet(site.url, siteKind(site).type, { include: ids.slice(i, i + 100).join(','), per_page: 100, _fields: listFields(site) });
           await Promise.all([
-            resolveTerms(site, data.flatMap((p) => p.tags || []), 'tags'),
-            resolveTerms(site, data.flatMap((p) => p.categories || []), 'categories'),
+            resolveTerms(site, data.flatMap((p) => termIds(site, p).tags), siteKind(site).tagTax),
+            resolveTerms(site, data.flatMap((p) => termIds(site, p).cats), siteKind(site).catTax),
           ]);
           if (gen !== crawl.generation) return;
           const fixed = [];
@@ -292,7 +294,7 @@ export async function addSite(input, { verify = true } = {}) {
   const url = `${u.protocol}//${u.host}/`;
   if (state.sites.some((s) => s.url === url)) throw new Error('登録済みです');
   const site = { url, name: u.hostname, enabled: true, status: null, count: 0, backfillDone: false, backfillPage: 1 };
-  if (verify) await wpGet(url, 'posts', { per_page: 1, _fields: 'id' }); // ブラウザから取得できるか確認
+  if (verify) await wpGet(url, siteKind(url).type, { per_page: 1, _fields: 'id' }); // ブラウザから取得できるか確認
   site.id = await db.req(db.store('sites', 'readwrite').add(site));
   state.sites.push(site);
   return site;

@@ -3,17 +3,18 @@
 import * as db from './db.js';
 import { state } from './data.js';
 import { wpGet } from './wp.js';
+import { siteKind } from './site-kinds.js';
 import { safeUrl } from './matching.js';
 import { scriptPlayerOf } from './embed-core.js';
 
-const CONTENT_VERSION = 6; // 取り出し方を変えたら上げる（古いキャッシュを取り直す）
+const CONTENT_VERSION = 8; // 取り出し方を変えたら上げる（古いキャッシュを取り直す）
 
 // URL は掲載元の投稿 URL を基準に解決し、http(s) 以外（javascript: など）は捨てる。
 // 遅延読み込みプラグインの data-src / data-lazy-src を優先する
 const srcOf = (el, base) => safeUrl(el.getAttribute('data-src') || el.getAttribute('data-lazy-src') || el.getAttribute('src'), base);
 
 // 説明文から除く段落: リンクだけでできた段落（ダウンロード先の一覧など）と、意味のない短い英字（linksv1 など）
-const JUNK_TEXT = /^(links?v?\d*|link\s*\|.*|download|streaming|mirror\s*\d*|[a-z]{1,12}\d*)$/i;
+const JUNK_TEXT = /^(.*just\s?the\s?gays\.com.*|links?v?\d*|link\s*\|.*|download|streaming|mirror\s*\d*|[a-z]{1,12}\d*)$/i;
 function isLinkList(p) {
   const links = p.querySelectorAll('a');
   if (!links.length) return false;
@@ -28,6 +29,9 @@ export function parseContent(html, base) {
     ...[...doc.querySelectorAll('iframe')].map((f) => srcOf(f, base)),
     ...[...doc.querySelectorAll('[data-source]')].map((b) => safeUrl(b.getAttribute('data-source'), base)),
     ...[...doc.querySelectorAll('div[id^="07b"]')].map((d) => scriptPlayerOf(d.id)), // スクリプトが差し込む hqq.tv
+    // 動画ファイル直リンク（justthegays の [videopack]URL[/videopack]、video / source タグ）
+    ...[...html.matchAll(/\[videopack[^\]]*\]\s*(https?:\/\/[^\s\[<]+)/gi)].map((m) => safeUrl(m[1], base)),
+    ...[...doc.querySelectorAll('video[src], video source[src]')].map((v) => safeUrl(v.getAttribute('src'), base)),
   ].filter(Boolean))];
   const images = [...doc.querySelectorAll('img')]
     .map((img) => srcOf(img, base))
@@ -53,8 +57,8 @@ export function loadContent(post) {
 
 async function fetchContent(post) {
   const site = state.sites.find((s) => s.id === post.siteId);
-  const { data } = await wpGet(site.url, 'posts/' + post.postId, { _fields: 'content' });
-  const parsed = parseContent((data.content && data.content.rendered) || '', post.link || site.url);
+  const { data } = await wpGet(site.url, siteKind(site).type + '/' + post.postId, { _fields: 'content,playbacks' });
+  const parsed = parseContent(((data.content && data.content.rendered) || '') + '\n' + (typeof data.playbacks === 'string' ? data.playbacks : ''), post.link || site.url); // playbacks: justthegays の動画ファイル（[videopack]URL[/videopack]）
   // 収集で更新された最新の行に、本文由来の項目だけを足して保存する（古いコピーで上書きしない）
   const latest = state.posts.get(post.key) || post;
   for (const p of new Set([latest, post])) {

@@ -67,6 +67,7 @@ export const DEFAULT_SITES = [
   'https://gayvidsclub.com/',
   'https://poapan.xyz/',
   'https://javboys.com/',
+  'https://justthegays.com/',
 ];
 
 export const state = {

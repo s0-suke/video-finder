@@ -136,6 +136,20 @@ function render(container, url, blocked) {
   url = safeUrl(url, 'https://example.invalid/'); // http(s) 以外（javascript: など）は再生しない。「//host/...」形式も受ける
   if (!url) return toast('このプレイヤーは開けません');
 
+  // 動画ファイルの直リンクは、広告もないので iframe を使わず標準のプレイヤーで再生する
+  if (/\.(mp4|m3u8|webm)(\?|#|$)/i.test(url)) {
+    const v = document.createElement('video');
+    v.controls = true; v.autoplay = true; v.playsInline = true; v.preload = 'metadata';
+    v.setAttribute('playsinline', '');
+    v.src = url;
+    container.replaceChildren(v);
+    container.classList.add('player-on');
+    container.classList.remove('player-open');
+    const old = container.nextElementSibling;
+    if (old && old.classList.contains('player-bar')) old.remove();
+    return;
+  }
+
   const frame = document.createElement('iframe');
   if (blocked) frame.setAttribute('sandbox', SANDBOX);
   frame.setAttribute('allow', ALLOW);
