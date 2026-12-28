@@ -48,7 +48,8 @@ const inflight = new Map(); // post.key -> 取得中の Promise（詳細シー�
 
 // post に embeds / images / description を付けて返す
 export function loadContent(post) {
-  if (post.contentVersion === CONTENT_VERSION) return Promise.resolve(post);
+  // サイトマップから取った投稿は、収集したときに埋め込みまでそろっている
+  if (post.solo || post.contentVersion === CONTENT_VERSION) return Promise.resolve(post);
   if (!inflight.has(post.key)) {
     inflight.set(post.key, fetchContent(post).finally(() => inflight.delete(post.key)));
   }

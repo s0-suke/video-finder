@@ -25,7 +25,7 @@ function infoOf(p) {
     const tags = p.tags || [];
     c = {
       key: p.key, siteId: p.siteId, code: p.code, title: p.title, tags, group: p.group,
-      codes: codesOf(p.title || '', tags, p.code), tkey: titleKeyOf(p.title), grams: null, cands: null, hay: null, rkey: undefined,
+      codes: p.solo ? [] : codesOf(p.title || '', tags, p.code), tkey: p.solo ? null : titleKeyOf(p.title), grams: null, cands: null, hay: null, rkey: p.solo ? '' : undefined,
     };
     infoCache.set(p, c);
   }
@@ -64,12 +64,14 @@ function codeTag(t) {
 // 最初から登録しておくサイト。
 // 新しいサイトを足すときは、ここに追加するだけでよい（crawler.js の initCrawler が、まだ登録したことのない既定のサイトを
 // 一度だけ登録する。利用者が設定で削除したサイトは、二度と自動では戻さない）。
-// 足す前に、ブラウザから取得できる（WordPress の REST API が開いていて、CORS が許可されている）ことを確かめる。
+// 足す前に、ブラウザから取得できる（WordPress の REST API か動画サイトマップが開いていて、CORS が許可されている）ことと、
+// サイトが自動収集を禁じていないことを確かめる。
 export const DEFAULT_SITES = [
   'https://gayvidsclub.com/',
   'https://poapan.xyz/',
   'https://javboys.com/',
   'https://justthegays.com/',
+  'https://www.gayporntube.com/',
 ];
 
 export const state = {
@@ -204,6 +206,7 @@ export function migratePost(p) {
 }
 
 function migrateFields(p) {
+  if (p.solo) return false; // サイトマップから取った投稿は品番を持たない
   let changed = false;
   if (p.link && !safeUrl(p.link)) { p.link = ''; changed = true; }
   if (p.code && !isCodeForm(p.code)) {

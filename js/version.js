@@ -6,9 +6,16 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.26.0';
+export const VERSION = '1.27.0';
 
 export const CHANGELOG = [
+  {
+    version: '1.27.0',
+    date: '2026-12-29',
+    items: [
+      '海外の掲載元に gayporntube.com を追加しました（新しい側の約4,600本）',
+    ],
+  },
   {
     version: '1.26.0',
     date: '2026-12-29',

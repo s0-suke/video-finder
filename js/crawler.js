@@ -7,6 +7,7 @@
 import * as db from './db.js';
 import { state, emit, rebuild, rebuildAsync, saveSite, forgetPost, DEFAULT_SITES } from './data.js';
 import { wpGet } from './wp.js';
+import { videoFileNumbers, videoFileUrl, parseVideoSitemap } from './sitemap.js';
 import { siteKind, termIds, listFields } from './site-kinds.js';
 import { sleep, decodeEntities } from './util.js';
 import { IS_TV, TV_MAX_PAGE } from './tv.js';
@@ -14,6 +15,9 @@ import { extractCode, stripCode, groupKey, pickStudio, safeUrl } from './matchin
 
 const PER_PAGE = 100;
 const PAGE_DELAY_MS = 300;
+// 動画サイトマップの収集: 一度に読むファイル数（1 ファイル約 2000 件・2MB）と、保存する投稿の上限
+const SITEMAP_FILES = 3;
+const SITEMAP_MAX_POSTS = 6000;
 
 export const crawl = { running: false, added: 0, generation: 0 };
 
@@ -172,11 +176,84 @@ async function crawlPages(site, start, { stopWhenKnown, track, maxPage = Infinit
   }
 }
 
+async function fetchText(url) {
+  let res;
+  try {
+    res = await fetch(url, { signal: AbortSignal.timeout(60000), referrerPolicy: 'no-referrer' });
+  } catch {
+    throw new Error('取得できません（ボット対策・ブラウザからのアクセス不可・通信エラーのいずれか）');
+  }
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.text();
+}
+
+const sitemapNumbers = async (url) => {
+  const numbers = videoFileNumbers(await fetchText(new URL('sitemap.xml', url).href));
+  if (!numbers.length) throw new Error('動画サイトマップが見つかりません');
+  return numbers;
+};
+
+// 新しいファイルから順に読む。全件取得の後は、知っている投稿だけのファイルに当たったら終わる
+async function crawlSitemap(site, { full, gen }) {
+  const limit = DEV || IS_TV ? 1 : SITEMAP_FILES;
+  const track = !site.backfillDone;
+  site.status = '収集中';
+  emit('progress');
+  const numbers = (await sitemapNumbers(site.url)).slice(0, limit);
+  for (let i = 0; i < numbers.length; i++) {
+    site.status = `収集中 ${i + 1}/${numbers.length} ファイル`;
+    site.progress = { page: i + 1, total: numbers.length };
+    emit('progress');
+    let items = parseVideoSitemap(await fetchText(videoFileUrl(site.url, numbers[i])));
+    if (DEV) items = items.slice(0, 100);
+    checkAlive(site, gen);
+    let known = 0;
+    const rows = items.map((v) => {
+      const key = `${site.id}:${v.id}`;
+      const prev = state.posts.get(key);
+      if (prev) known++;
+      const title = decodeEntities(v.title);
+      const embed = safeUrl(v.embed, site.url);
+      const thumb = safeUrl(v.thumb, site.url);
+      return {
+        key, siteId: site.id, postId: v.id, link: safeUrl(v.link, site.url) || '', date: v.date,
+        thumb, title, code: null, group: 'post:' + key, studio: '', tags: v.tags, termsV: TERMS_VERSION,
+        solo: true, embeds: embed ? [embed] : [], images: thumb ? [thumb] : [], description: decodeEntities(v.description),
+        seenAt: prev ? prev.seenAt || 0 : track ? 0 : Date.now(),
+      };
+    });
+    for (const p of rows) state.posts.set(p.key, p);
+    crawl.added += rows.length - known;
+    await db.putAll('posts', rows);
+    await trimSitemapSite(site);
+    await saveSite(site);
+    scheduleRebuild();
+    if (!full && !track && known === rows.length) break;
+    await sleep(PAGE_DELAY_MS);
+  }
+}
+
+// 新着が積み上がり続けないように、古い投稿から捨てる（お気に入り・履歴は登録時の情報を持っているので残る）
+async function trimSitemapSite(site) {
+  const mine = [...state.posts.values()].filter((p) => p.siteId === site.id).sort((a, b) => b.postId - a.postId);
+  const old = mine.slice(SITEMAP_MAX_POSTS).map((p) => p.key);
+  for (const k of old) state.posts.delete(k);
+  if (old.length) await db.deleteKeys('posts', old);
+  site.count = mine.length - old.length;
+}
+
 async function crawlSite(site, { full = false } = {}) {
   const gen = crawl.generation;
   try {
     const track = !site.backfillDone;
-    if (DEV) {
+    if (siteKind(site).sitemap) {
+      await crawlSitemap(site, { full, gen });
+      checkAlive(site, gen);
+      if (!DEV) site.backfillDone = true;
+      site.progress = null;
+      site.status = DEV ? 'OK（開発モード: 先頭の 100 件のみ）' : 'OK';
+      site.error = false;
+    } else if (DEV) {
       // 開発モードでも、初回の取得分は NEW にしない（track のときだけ backfill 扱い）
       await crawlPages(site, 1, { stopWhenKnown: true, track, maxPage: 1, gen });
       site.status = 'OK（開発モード: 1 ページ目のみ）';
@@ -185,17 +262,18 @@ async function crawlSite(site, { full = false } = {}) {
       checkAlive(site, gen);
       await saveSite(site);
       return emit('progress');
+    } else {
+      const maxPage = IS_TV ? TV_MAX_PAGE : Infinity; // テレビは新しい側だけ（tv.js）
+      await crawlPages(site, 1, { stopWhenKnown: !full, track, maxPage, gen });
+      if (!full && !site.backfillDone) {
+        await crawlPages(site, site.backfillPage || 1, { stopWhenKnown: false, track, maxPage, gen });
+      }
+      checkAlive(site, gen);
+      site.backfillDone = true;
+      site.progress = null;
+      site.status = 'OK';
+      site.error = false;
     }
-    const maxPage = IS_TV ? TV_MAX_PAGE : Infinity; // テレビは新しい側だけ（tv.js）
-    await crawlPages(site, 1, { stopWhenKnown: !full, track, maxPage, gen });
-    if (!full && !site.backfillDone) {
-      await crawlPages(site, site.backfillPage || 1, { stopWhenKnown: false, track, maxPage, gen });
-    }
-    checkAlive(site, gen);
-    site.backfillDone = true;
-    site.progress = null;
-    site.status = 'OK';
-    site.error = false;
   } catch (e) {
     if (e instanceof Aborted) return; // 削除されたサイト・消されたデータは書き戻さない
     site.status = 'エラー: ' + e.message;
@@ -303,7 +381,8 @@ export async function addSite(input, { verify = true } = {}) {
   const url = `${u.protocol}//${u.host}/`;
   if (state.sites.some((s) => s.url === url)) throw new Error('登録済みです');
   const site = { url, name: u.hostname, enabled: true, status: null, count: 0, backfillDone: false, backfillPage: 1 };
-  if (verify) await wpGet(url, siteKind(url).type, { per_page: 1, _fields: 'id' }); // ブラウザから取得できるか確認
+  // ブラウザから取得できるか確認
+  if (verify) await (siteKind(url).sitemap ? sitemapNumbers(url) : wpGet(url, siteKind(url).type, { per_page: 1, _fields: 'id' }));
   site.id = await db.req(db.store('sites', 'readwrite').add(site));
   state.sites.push(site);
   return site;

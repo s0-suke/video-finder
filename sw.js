@@ -53,6 +53,7 @@ const SHELL = [
   './js/ui/history-view.js',
   './js/ui/favs.js',
   './js/site-kinds.js',
+  './js/sitemap.js',
   './js/studio-favs.js',
   './js/ui/actors.js',
   './js/ui/tabbar.js',

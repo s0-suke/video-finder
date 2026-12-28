@@ -6,6 +6,8 @@ const STANDARD = { type: 'posts', tagTax: 'tags', catTax: 'categories', tagField
 
 const KINDS = {
   'justthegays.com': { type: 'video', tagTax: 'video_tag', catTax: 'video_category', tagField: 'video_tag', catField: 'video_category', region: 'overseas' },
+  // WordPress ではなく、公開の動画サイトマップから取る（sitemap.js）
+  'gayporntube.com': { sitemap: true, region: 'overseas' },
 };
 
 /** サイト（URL 文字列、または { url }）の持ち方。知らないサイトは標準の投稿 */
