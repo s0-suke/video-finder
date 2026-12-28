@@ -82,3 +82,5 @@ body.player-open { overflow: hidden; } /* 再生中に後ろの一覧が方向�
 #player .wait-sub { margin-top: 16px; display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--muted); }
 #player .wait-sub::before { content: ''; width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(255,255,255,.25); border-top-color: #fff; animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+#frame video { position: absolute; inset: 0; width: 100%; height: 100%; background: #000; }

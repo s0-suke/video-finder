@@ -35,6 +35,7 @@ export async function runSelftest() {
   addEventListener('error', (e) => errors.push(e.message));
   addEventListener('unhandledrejection', (e) => errors.push(String(e.reason)));
   const savedFilters = { ...filters };
+  $('#home-region [data-region="japan"]')?.click(); // 始まりは国内にそろえる
   const check = async (name, fn) => {
     try {
       const detail = await fn();
@@ -103,6 +104,21 @@ export async function runSelftest() {
     assert($('#home-meta .cond[data-clear="studio"]'), '条件が出ない');
     $('#home-meta .cond[data-clear="studio"]').click();
     await wait(300);
+  });
+
+  await check('ホーム: 国内 / 海外を切り替えられる', async () => {
+    const seg = $('#home-region');
+    if (seg.hidden) return '海外の掲載元なし';
+    const count = () => +$('#home-meta span').textContent.replace(/[^\d]/g, '');
+    seg.querySelector('[data-region="overseas"]').click();
+    await wait(400);
+    const abroad = count();
+    assert(abroad > 0, '海外の動画が出ない');
+    assert(!$('#home-chips [data-studio]'), '海外でスタジオのチップが出ている');
+    seg.querySelector('[data-region="japan"]').click();
+    await wait(400);
+    assert($('#home-chips [data-all]'), '国内に戻してもチップが出ない');
+    return `国内 ${count()} / 海外 ${abroad}`;
   });
 
   await check('ホーム: カードのハートでお気に入りを付け外しできる', async () => {

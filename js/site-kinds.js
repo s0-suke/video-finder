@@ -5,7 +5,7 @@
 const STANDARD = { type: 'posts', tagTax: 'tags', catTax: 'categories', tagField: 'tags', catField: 'categories' };
 
 const KINDS = {
-  'justthegays.com': { type: 'video', tagTax: 'video_tag', catTax: 'video_category', tagField: 'video_tag', catField: 'video_category' },
+  'justthegays.com': { type: 'video', tagTax: 'video_tag', catTax: 'video_category', tagField: 'video_tag', catField: 'video_category', region: 'overseas' },
 };
 
 /** サイト（URL 文字列、または { url }）の持ち方。知らないサイトは標準の投稿 */
@@ -15,6 +15,9 @@ export function siteKind(site) {
   try { host = new URL(url).hostname.replace(/^www\./, ''); } catch { /* 不正な URL は標準扱い */ }
   return KINDS[host] || STANDARD;
 }
+
+/** 大きな区分。'overseas'（海外の掲載元）か 'japan' */
+export const siteRegion = (site) => siteKind(site).region || 'japan';
 
 /** 取得した 1 件から、タグ・カテゴリの ID を取り出す */
 export function termIds(site, raw) {

@@ -6,9 +6,18 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.23.0';
+export const VERSION = '1.24.0';
 
 export const CHANGELOG = [
+  {
+    version: '1.24.0',
+    date: '2026-12-29',
+    items: [
+      'ホームの上で「国内」「海外」を切り替えられるようにした',
+      '海外の動画は、読み込み中はサムネイルと案内を出し、再生できないときは知らせるようにした',
+      'テレビ（Google TV）で justthegays.com の動画も再生できるようにした',
+    ],
+  },
   {
     version: '1.23.0',
     date: '2026-12-29',

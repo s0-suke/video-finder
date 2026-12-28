@@ -10,6 +10,7 @@ import { buildStudioTree } from './studios.js';
 import { studioKey, isNoiseTag, studioCandidates, studioRank, chooseStudio, extractCode, isCodeForm, groupKey, isCodeTag, normalizeCode, codesOf, titleKeyOf, titleSimilarity, clusterPosts, releaseTitleKey, plausibleRelease, stripCode, safeUrl } from './matching.js';
 import { buildEstimateIndex, estimateRelease } from './release-estimate.js';
 import { IS_TV, TV_MAX_POSTS } from './tv.js';
+import { siteRegion } from './site-kinds.js';
 
 // 投稿ごとに覚えておく、統合・スタジオ・検索の材料（rebuild のたびに 6 万件分を作り直さないため）。
 // 投稿の中身（タイトル・品番・タグ・スタジオ）を書き換えたときは forgetPost で消す（収集で取り直した投稿は別のオブジェクトになる）。
@@ -39,7 +40,8 @@ const groupMemo = new Map();
 const sameRows = (a, b) => a.length === b.length && a.every((r, i) => r === b[i]);
 function studioCandsOf(p) {
   const c = infoOf(p);
-  return c.cands || (c.cands = studioCandidates([...c.tags, p.studio]));
+  // 海外の掲載元のタグは投稿者名で、スタジオ（メーカー）ではないので候補にしない
+  return c.cands || (c.cands = siteRegion(state.sites.find((x) => x.id === p.siteId)) === 'overseas' ? [] : studioCandidates([...c.tags, p.studio]));
 }
 // 検索用の文字列（投稿ごと）
 function hayOf(p) {
@@ -132,6 +134,10 @@ export function applyRelease(video) {
   Object.assign(video, releaseFields(video.key, video.code, video.sources));
   if (!video.releaseKnown) Object.assign(video, estimateFields(video.code, video.sources));
 }
+
+// 動画の大きな区分（国内 / 海外）。掲載元のどれかが海外のサイトなら海外
+export const regionOf = (video) => (video.sources.some((r) => siteRegion(state.sites.find((s) => s.id === r.siteId)) === 'overseas') ? 'overseas' : 'japan');
+export const hasOverseas = () => state.sites.some((s) => s.enabled !== false && siteRegion(s) === 'overseas');
 
 // 収集で新しく見つかってから NEW 表示にしておく期間
 const NEW_MS = 3 * 24 * 60 * 60 * 1000;

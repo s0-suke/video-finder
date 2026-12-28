@@ -16,3 +16,11 @@ export function scriptPlayerOf(id) {
     return null;
   }
 }
+
+/** 本文の中の、動画ファイルの直リンク（[videopack]URL[/videopack] の形。justthegays など） */
+export function videopackUrls(html) {
+  return [...String(html || '').matchAll(/\[videopack[^\]]*\]\s*(https?:\/\/[^\s\[<]+)/gi)].map((m) => m[1]);
+}
+
+/** iframe ではなく、そのまま再生する動画ファイルの URL か */
+export const isMediaFile = (u) => /\.(mp4|m3u8|webm)(\?|#|$)/i.test(String(u || ''));

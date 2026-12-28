@@ -10,7 +10,7 @@
 // シートの高さは一定にして、動画を切り替えてもボタンの位置が動かないようにする。
 
 import { esc, fmtDate, bindThumbFallback } from '../util.js';
-import { state, on, isNew } from '../data.js';
+import { state, on, isNew, regionOf } from '../data.js';
 import { loadContent } from '../source.js';
 import { mountPlayer } from '../player.js';
 import { favButton } from '../favorites.js';
@@ -153,12 +153,12 @@ export function openDetail(video, opts = {}) {
   const hero = el.querySelector('[data-role="hero"]');
   el.querySelector('[data-role="fav"]').appendChild(favButton(video));
   mountDetails(el.querySelector('[data-role="details"]'), video, {
-    onTag: (t) => afterClose(() => showHome({ q: t })),
+    onTag: (t) => afterClose(() => showHome({ q: t, region: regionOf(video) })),
     onStudio: (key) => afterClose(() => showHome({ studio: key })),
     // 出演者データベースにいる人なら、その人のページ（出演作の一覧）へ。いなければ、名前で動画を探す
     onActor: (name, q) => {
       const a = findActor(name);
-      afterClose(() => (a ? gotoActor(a.id) : showHome({ q: q || name })));
+      afterClose(() => (a ? gotoActor(a.id) : showHome({ q: q || name, region: regionOf(video) })));
     },
   });
 
@@ -175,7 +175,7 @@ export function openDetail(video, opts = {}) {
 
   el.addEventListener('click', (e) => {
     const t = e.target.closest('[data-q]');
-    if (t) return afterClose(() => showHome({ q: t.dataset.q }));
+    if (t) return afterClose(() => showHome({ q: t.dataset.q, region: regionOf(video) }));
     const st = e.target.closest('[data-studio]');
     if (st) return afterClose(() => showHome({ studio: st.dataset.studio }));
     const em = e.target.closest('[data-embed]');

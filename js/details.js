@@ -23,7 +23,7 @@
 //       details/lightbox.js（全画面表示）。このファイルは取得結果のまとめと描画。
 
 import { loadContent } from './source.js';
-import { state } from './data.js';
+import { state, regionOf } from './data.js';
 import { normalizeTitle, studioKey, safeUrl } from './matching.js';
 import { esc } from './util.js';
 import { getOtokoki } from './details/otokoki.js';
@@ -40,6 +40,7 @@ export function mountDetails(container, video, { onTag, onStudio, onActor } = {}
   container.classList.add('dt-root');
   // otokoki と掲載元は別々に待ち、先に揃った分から描く
   // （otokoki が見つかればすぐ描き、掲載元の本文が届いたら足して描き直す）
+  const overseas = regionOf(video) === 'overseas'; // 国内向けの情報源（otokoki・公式サンプル）は引かない
   let oto; // undefined = 取得中、null = なし
   let src; // undefined = 取得中
   let pre = []; // レーベルのサンプル画像（届いたら足す）
@@ -52,9 +53,9 @@ export function mountDetails(container, video, { onTag, onStudio, onActor } = {}
       container.innerHTML = '';
     }
   };
-  getOtokoki(video).catch(() => null).then((v) => { oto = v; update(); });
+  (overseas ? Promise.resolve(null) : getOtokoki(video).catch(() => null)).then((v) => { oto = v; update(); });
   getSources(video).catch(() => []).then((v) => { src = v; update(); });
-  getPreviews(video, () => container.isConnected).catch(() => []).then((v) => {
+  (overseas ? Promise.resolve([]) : getPreviews(video, () => container.isConnected).catch(() => [])).then((v) => {
     if (!v.length) return;
     pre = v;
     update();

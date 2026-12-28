@@ -19,6 +19,7 @@
 //   - 端末の広告ブロッカー（AdGuard DNS / コンテンツブロッカー）を設定画面で案内し、効いているかを確かめられるようにする
 //   - 広告のタブから戻ってきたら「もう一度タップで再生」と知らせる
 
+import { isMediaFile } from './embed-core.js';
 import * as db from './db.js';
 import { toast } from './util.js';
 import { safeUrl } from './matching.js';
@@ -137,12 +138,25 @@ function render(container, url, blocked) {
   if (!url) return toast('このプレイヤーは開けません');
 
   // 動画ファイルの直リンクは、広告もないので iframe を使わず標準のプレイヤーで再生する
-  if (/\.(mp4|m3u8|webm)(\?|#|$)/i.test(url)) {
+  if (isMediaFile(url)) {
+    // 開始まで数秒〜20 秒かかることがある（大きいファイルで目次が末尾にある）ので、サムネイルと案内を出しておく
+    const poster = (container.querySelector('video') || {}).poster || (container.querySelector('img') || {}).src || '';
     const v = document.createElement('video');
-    v.controls = true; v.autoplay = true; v.playsInline = true; v.preload = 'metadata';
+    v.controls = true; v.autoplay = true; v.playsInline = true; v.preload = 'auto';
     v.setAttribute('playsinline', '');
+    if (poster) v.poster = poster;
+    const note = document.createElement('div');
+    note.className = 'player-note';
+    note.textContent = '動画を読み込み中…（大きい動画は少し時間がかかります）';
+    const done = () => note.remove();
+    v.addEventListener('playing', done);
+    v.addEventListener('canplay', done);
+    v.addEventListener('error', () => {
+      note.textContent = 'この動画は再生できませんでした。下の「サイトで開く」をお使いください';
+      if (!note.isConnected) container.append(note);
+    });
     v.src = url;
-    container.replaceChildren(v);
+    container.replaceChildren(v, note);
     container.classList.add('player-on');
     container.classList.remove('player-open');
     const old = container.nextElementSibling;

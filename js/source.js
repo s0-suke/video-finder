@@ -5,7 +5,7 @@ import { state } from './data.js';
 import { wpGet } from './wp.js';
 import { siteKind } from './site-kinds.js';
 import { safeUrl } from './matching.js';
-import { scriptPlayerOf } from './embed-core.js';
+import { scriptPlayerOf, videopackUrls } from './embed-core.js';
 
 const CONTENT_VERSION = 8; // 取り出し方を変えたら上げる（古いキャッシュを取り直す）
 
@@ -30,7 +30,7 @@ export function parseContent(html, base) {
     ...[...doc.querySelectorAll('[data-source]')].map((b) => safeUrl(b.getAttribute('data-source'), base)),
     ...[...doc.querySelectorAll('div[id^="07b"]')].map((d) => scriptPlayerOf(d.id)), // スクリプトが差し込む hqq.tv
     // 動画ファイル直リンク（justthegays の [videopack]URL[/videopack]、video / source タグ）
-    ...[...html.matchAll(/\[videopack[^\]]*\]\s*(https?:\/\/[^\s\[<]+)/gi)].map((m) => safeUrl(m[1], base)),
+    ...videopackUrls(html).map((u) => safeUrl(u, base)),
     ...[...doc.querySelectorAll('video[src], video source[src]')].map((v) => safeUrl(v.getAttribute('src'), base)),
   ].filter(Boolean))];
   const images = [...doc.querySelectorAll('img')]

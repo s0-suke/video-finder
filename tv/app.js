@@ -8,7 +8,8 @@
 //   アプリの再生画面で流す（window.vfNative に watch を送る）。数秒で拾えなければ iframe をそのまま見せる。
 
 import { SYNC_URL, newPairCode, normalizeSecret, docIdOf, keyOf, decryptDoc } from '../js/sync-core.js';
-import { scriptPlayerOf } from '../js/embed-core.js';
+import { scriptPlayerOf, videopackUrls, isMediaFile } from '../js/embed-core.js';
+import { siteKind, siteRegion } from '../js/site-kinds.js';
 
 const LS_SECRET = 'vf-tv-secret';
 const LS_CACHE = 'vf-tv-cache';
@@ -146,6 +147,7 @@ const cur = { r: 0, c: 0 };    // フォーカス中の列・位置
 const colMem = new Map();      // 列 id -> 最後にいた位置（列を行き来しても戻る）
 let resume = {};               // アプリが渡す「続きから」: key -> { p: 位置ms, d: 長さms, t: 最後に見た時刻 }
 
+const isOverseas = (r) => (r.src || []).some((s) => siteRegion(s.u) === 'overseas');
 const isStudio = (s) => s && !/^[\d\s-]+$/.test(s);
 const fmtTime = (ms) => {
   const t = Math.floor(ms / 1000), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60;
@@ -158,8 +160,10 @@ function buildRows() {
   const cont = Object.entries(resume).filter(([k]) => byKey.has(k)).sort((a, b) => b[1].t - a[1].t).map(([k]) => byKey.get(k));
   if (cont.length) out.push({ id: 'resume', title: '続きから見る', list: cont });
   out.push({ id: 'new', title: '最近お気に入りに追加', list: items.slice(0, 20) });
+  const abroad = items.filter(isOverseas);
+  if (abroad.length) out.push({ id: 'overseas', title: '海外', list: abroad });
   const groups = new Map();
-  for (const r of items) {
+  for (const r of items.filter((x) => !isOverseas(x))) {
     const s = isStudio(r.studio) ? r.studio : '';
     if (!groups.has(s)) groups.set(s, []);
     groups.get(s).push(r);
@@ -375,6 +379,8 @@ function parseEmbeds(html, base) {
     ...[...doc.querySelectorAll('iframe')].map((f) => safeUrl(f.getAttribute('data-src') || f.getAttribute('data-lazy-src') || f.getAttribute('src'), base)),
     ...[...doc.querySelectorAll('[data-source]')].map((b) => safeUrl(b.getAttribute('data-source'), base)),
     ...[...doc.querySelectorAll('div[id^="07b"]')].map((d) => scriptPlayerOf(d.id)), // スクリプトが差し込む hqq.tv
+    ...videopackUrls(html).map((u) => safeUrl(u, base)), // 動画ファイルの直リンク
+    ...[...doc.querySelectorAll('video[src], video source[src]')].map((v) => safeUrl(v.getAttribute('src'), base)),
   ].filter(Boolean);
 }
 
@@ -513,7 +519,7 @@ async function fetchInfo(row) {
     }
   }
   if (!d) {
-    for (const s of row.src || []) {
+    for (const s of (row.src || []).filter((x) => siteRegion(x.u) !== 'overseas')) { // 海外の掲載元の本文は宣伝文だけ
       try {
         const url = new URL('wp-json/wp/v2/posts/' + s.p, s.u.endsWith('/') ? s.u : s.u + '/');
         url.searchParams.set('_fields', 'content');
@@ -564,12 +570,13 @@ async function fetchEmbeds(row) {
   const out = [];
   for (const s of row.src || []) {
     try {
-      const url = new URL('wp-json/wp/v2/posts/' + s.p, s.u.endsWith('/') ? s.u : s.u + '/');
-      url.searchParams.set('_fields', 'content');
+      const url = new URL(`wp-json/wp/v2/${siteKind(s.u).type}/${s.p}`, s.u.endsWith('/') ? s.u : s.u + '/');
+      url.searchParams.set('_fields', 'content,playbacks');
       const res = await fetch(url, { referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(20000) });
       if (!res.ok) continue;
       const data = await res.json();
-      for (const u of parseEmbeds((data.content && data.content.rendered) || '', s.l || s.u)) if (!out.includes(u)) out.push(u);
+      const html = ((data.content && data.content.rendered) || '') + '\n' + (typeof data.playbacks === 'string' ? data.playbacks : '');
+      for (const u of parseEmbeds(html, s.l || s.u)) if (!out.includes(u)) out.push(u);
     } catch { /* 次の掲載元を試す */ }
   }
   return out;
@@ -646,6 +653,7 @@ async function openPlayer(row, card, web = false, start = 0) {
         autoTry = false;
         const f = $('frame').querySelector('iframe');
         setPlaying(true);
+        if (isMediaFile(b.dataset.u)) return mountMedia(b.dataset.u);
         if (f && f.dataset.u === b.dataset.u) { if (!watchNative()) f.focus(); } else mount(b.dataset.u, true);
       };
     });
@@ -672,7 +680,35 @@ function setPlaying(on) {
   document.title = on ? 'Video Finder TV 再生中' : 'Video Finder TV';
 }
 
+// 動画ファイルをアプリの再生画面で直接流せるのは、アプリ 0.13 以降
+const APP_VERSION = +((navigator.userAgent.match(/VideoFinderTV\/0\.(\d+)/) || [])[1] || 0);
+const canPlayDirect = () => !!window.vfNative && APP_VERSION >= 13 && !webOnly;
+
+function mountMedia(url) {
+  stopWaiting();
+  tellNative({ t: 'mount' });
+  if (canPlayDirect()) {
+    watchIdx = curEmbeds.indexOf(url);
+    $('player').classList.add('waiting');
+    document.title = 'Video Finder TV 準備中';
+    $('wait-sub').textContent = '再生の準備中…';
+    tellNative({ t: 'play', url, title: curRow?.title || '', key: curRow?.key || '', shelf: shelfData() });
+    $('frame').innerHTML = '';
+    return;
+  }
+  // ブラウザ・古いアプリ: このページの video で再生する（決定キーは画面の中央を押すので、再生・一時停止になる）
+  const v = document.createElement('video');
+  v.controls = true; v.autoplay = true; v.playsInline = true;
+  v.addEventListener('error', () => { $('frame').innerHTML = '<div class="msg">この動画は再生できませんでした（戻るで一覧へ）</div>'; });
+  v.dataset.u = url;
+  v.src = url;
+  $('frame').replaceChildren(v);
+  setPlaying(true);
+  v.focus();
+}
+
 function mount(url, focus) {
+  if (isMediaFile(url)) return mountMedia(url);
   const f = document.createElement('iframe');
   f.dataset.u = url;
   f.setAttribute('allow', 'autoplay; fullscreen; encrypted-media');

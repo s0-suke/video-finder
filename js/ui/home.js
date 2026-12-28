@@ -6,7 +6,7 @@
 // 条件は端末に覚える（検索語は覚えない）。一番上で下に引っ張ると新着を取りに行く。
 
 import { $, esc, toast, debounce } from '../util.js';
-import { state, on, isNew } from '../data.js';
+import { state, on, isNew, regionOf, hasOverseas } from '../data.js';
 import { crawl, collect } from '../crawler.js';
 import { descendantKeys } from '../studios.js';
 import { favStudioKeys, isFavStudio, toggleFavStudio } from '../studio-favs.js';
@@ -17,12 +17,13 @@ import { isSheetOpen } from './sheet.js';
 
 const CHIP_STUDIOS = 12;
 const KEY = 'homeFilters2';
-const DEFAULTS = { view: 'all', studio: '', site: '', sort: 'new', dateBy: 'post', hideNoThumb: true };
+const DEFAULTS = { view: 'all', studio: '', site: '', sort: 'new', dateBy: 'post', hideNoThumb: true, region: 'japan' };
 
 const saved = (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch { return {}; } })();
 // view: 'all' = すべて / 'fav' = お気に入りのスタジオ
 export const filters = { ...DEFAULTS, ...saved, q: '' };
 if (!['all', 'fav'].includes(filters.view)) filters.view = 'all';
+if (!['japan', 'overseas'].includes(filters.region)) filters.region = 'japan';
 
 let feed = null;
 let search = null;
@@ -41,6 +42,7 @@ function hash(s) {
 
 function compute() {
   const match = videoMatcher(filters.q);
+  const region = hasOverseas() ? filters.region : ''; // 海外のサイトがなければ区分で分けない
   const siteId = filters.site ? +filters.site : null;
   const studioSet = filters.studio ? descendantKeys(state.studios, filters.studio) : null;
   let favSet = null;
@@ -52,6 +54,7 @@ function compute() {
     (!favSet || favSet.has(v.studioKey)) &&
     (!studioSet || studioSet.has(v.studioKey)) &&
     (!siteId || v.siteIds.has(siteId)) &&
+    (!region || regionOf(v) === region) &&
     (!filters.hideNoThumb || v.thumb) &&
     match(v));
   if (filters.sort === 'random') {
@@ -69,6 +72,16 @@ function compute() {
 // ───────────── 表示 ─────────────
 
 function renderChips() {
+  // 国内 / 海外の切り替え（海外の掲載元があるときだけ）
+  const two = hasOverseas();
+  $('#home-region').hidden = !two;
+  for (const b of $('#home-region').querySelectorAll('button')) {
+    const sel = b.dataset.region === filters.region;
+    b.classList.toggle('on', sel);
+    b.setAttribute('aria-pressed', String(sel));
+  }
+  // スタジオは国内の掲載元の分類なので、海外では出さない
+  if (two && filters.region === 'overseas') { $('#home-chips').innerHTML = ''; $('#filter-btn').classList.toggle('active', !!(filters.site || filters.sort !== 'new' || !filters.hideNoThumb)); return; }
   const roots = state.studios.filter((s) => !s.parent);
   const top = roots.slice(0, CHIP_STUDIOS);
   // 選んでいるスタジオが上位に入っていなくても（子のスタジオでも）チップに出す
@@ -132,8 +145,8 @@ const commit = () => { save(); trackView(`home:${filters.view}`); render(); };
 // ───────────── 外から ─────────────
 
 /** ホームを、検索語・スタジオを指定して開く（詳細のタグ・スタジオから）。タブの切り替えは main.js のハッシュで行う */
-export function showHome({ q = '', studio = '' } = {}) {
-  Object.assign(filters, { view: 'all', studio, site: '', hideNoThumb: true, sort: 'new', dateBy: 'post' });
+export function showHome({ q = '', studio = '', region = studio ? 'japan' : filters.region } = {}) {
+  Object.assign(filters, { region, view: 'all', studio, site: '', hideNoThumb: true, sort: 'new', dateBy: 'post' });
   save();
   filters.q = q;
   if (search) search.put(q); // 描き直しは、ページを移したあとの route が 1 回だけ行う
@@ -170,6 +183,13 @@ function init() {
     if (q) setTimeout(() => { if (filters.q === q) track('search', { len: q.length, n: feed.list().length, at: 'home' }); }, 1200);
   });
 
+  $('#home-region').onclick = (e) => {
+    const b = e.target.closest('[data-region]');
+    if (!b || b.dataset.region === filters.region) return;
+    // 区分を変えたら、その区分に無いスタジオ・サイトの絞り込みは外す
+    Object.assign(filters, { region: b.dataset.region, view: 'all', studio: '', site: '' });
+    commit();
+  };
   $('#home-chips').onclick = (e) => {
     const b = e.target.closest('.chip');
     if (!b) return;
