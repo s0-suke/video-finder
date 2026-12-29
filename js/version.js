@@ -6,9 +6,17 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.45.3';
+export const VERSION = '1.46.0';
 
 export const CHANGELOG = [
+  {
+    version: '1.46.0',
+    date: '2026-12-30',
+    items: [
+      'ホームを引っ張って新着を確認するときの表示を、iPhone の標準に近いくるくる回る輪にしました',
+      '海外の動画の詳細に「発売日不明」が出ないようにしました',
+    ],
+  },
   {
     version: '1.45.3',
     date: '2026-12-30',

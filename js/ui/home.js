@@ -163,7 +163,6 @@ function showPill() {
 async function refresh() {
   if (!navigator.onLine) return toast('インターネットに接続されていません');
   if (crawl.running) return toast('収集中です');
-  toast('新着を確認しています…');
   const before = new Set(state.videos.map((v) => v.key));
   await collect();
   const n = state.videos.filter((v) => !before.has(v.key)).length;
@@ -292,14 +291,29 @@ function init() {
   addEventListener('touchmove', (e) => {
     if (pullStart == null) return;
     pulled = Math.max(0, e.touches[0].clientY - pullStart);
+    if (ptr.classList.contains('busy')) return;
+    ptr.style.transition = 'none';
     ptr.style.height = Math.min(pulled * 0.5, 60) + 'px';
-    ptr.textContent = pulled > 110 ? '離すと新着を確認' : '引っ張って新着を確認';
+    ptr.firstElementChild.style.transform = `rotate(${pulled * 2.4}deg)`;
+    if (pulled > 110 && !ptr.classList.contains('armed')) haptic(); // 離せば確認する、という手応え
+    ptr.classList.toggle('armed', pulled > 110);
   }, { passive: true });
-  const endPull = () => { pullStart = null; pulled = 0; ptr.style.height = '0px'; };
+  const endPull = () => {
+    pullStart = null; pulled = 0;
+    ptr.style.transition = '';
+    ptr.classList.remove('armed');
+    if (!ptr.classList.contains('busy')) ptr.style.height = '0px';
+  };
   addEventListener('touchcancel', endPull);
   addEventListener('touchend', () => {
     if (pullStart == null) return;
-    if (pulled > 110) { haptic(); refresh().catch(() => toast('取得できませんでした')); }
+    if (pulled > 110 && !ptr.classList.contains('busy')) {
+      ptr.style.transition = '';
+      ptr.style.height = '48px';
+      ptr.firstElementChild.style.transform = '';
+      ptr.classList.add('busy');
+      refresh().catch(() => toast('取得できませんでした')).finally(() => { ptr.classList.remove('busy'); ptr.style.height = '0px'; });
+    }
     endPull();
   });
 

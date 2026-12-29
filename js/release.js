@@ -17,7 +17,7 @@
 // otokoki の収集は crawler.js と同じく、新着側から差分 → 初回の全件取得（途中で止めても続きから）の順。
 
 import * as db from './db.js';
-import { state, rebuild, rebuildAsync, emit, applyRelease } from './data.js';
+import { state, rebuild, rebuildAsync, emit, applyRelease, regionOf } from './data.js';
 import { wpGet } from './wp.js';
 import { sleep, decodeEntities, esc, fmtDate } from './util.js';
 import { releaseCode, releaseTitleKey, normalizeCode, ckCodes, parseCkResult } from './matching.js';
@@ -71,6 +71,7 @@ export function releaseLabel(video) {
 // 分かったら 'release' イベントで知らせる（detail.js が表示を差し替える）
 export function releaseSpan(video) {
   if (video.releaseSrc !== 'official') lookupOfficial(video);
+  if (!video.release && regionOf(video) === 'overseas') return ''; // 海外の動画には発売日の照合先がない
   const { text, title } = releaseLabel(video);
   return `<span data-role="release" title="${esc(title)}">${esc(text)}</span>`;
 }
