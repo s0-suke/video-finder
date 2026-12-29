@@ -466,3 +466,7 @@ button { touch-action: manipulation; }
 
 /* 出演者のページは枚数が少ないので、画面外も描いて高さを正しく保つ（戻ったときの位置がずれないように） */
 .actor-layer .grid > .card { content-visibility: visible; }
+
+/* 読み進めている途中で届いた新着の知らせ（ホーム） */
+.new-pill { position: fixed; left: 50%; transform: translateX(-50%); z-index: 9; padding: 9px 18px; min-height: 38px; border: 0; border-radius: 999px; background: var(--accent); color: #fff; font: inherit; font-size: 13px; font-weight: 600; box-shadow: 0 4px 16px rgba(0,0,0,.45); white-space: nowrap; }
+.new-pill.hidden { display: none; }

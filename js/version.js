@@ -6,9 +6,18 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.35.0';
+export const VERSION = '1.36.0';
 
 export const CHANGELOG = [
+  {
+    version: '1.36.0',
+    date: '2026-12-30',
+    items: [
+      'ホームを下に引いて更新すると、何本増えたか（新着がないか）を知らせるようになりました',
+      '一覧を読み進めているあいだに新しい動画が届くと「新しい動画」の知らせが出て、押すと先頭で見られます',
+      '戻るアニメーション中のタブ操作や、詳細で横に払ったときに閉じてしまうなどの不具合を直しました',
+    ],
+  },
   {
     version: '1.35.0',
     date: '2026-12-30',

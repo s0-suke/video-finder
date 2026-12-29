@@ -5,7 +5,7 @@
 //   検索欄: 動画のタイトル・品番・タグ・スタジオ名。右のボタンで 1 列 / 2 列の表示を切り替える（ui/layout.js）
 // 条件は端末に覚える（検索語は覚えない）。一番上で下に引っ張ると新着を取りに行く。
 
-import { $, esc, toast, debounce } from '../util.js';
+import { $, esc, toast, debounce, haptic } from '../util.js';
 import { state, on, isNew, regionOf, hasOverseas } from '../data.js';
 import { crawl, collect } from '../crawler.js';
 import { descendantKeys } from '../studios.js';
@@ -130,12 +130,42 @@ function render({ keepScroll = false } = {}) {
   dirty = false;
   const y = window.scrollY;
   const list = compute();
+  hidePill();
   $('#home-grid').classList.remove('stale');
   feed.setList(list);
   renderMeta(list.length);
   saveSnapshot($('#home-grid'), $('#home-meta'), filters.q);
   renderChips();
   if (keepScroll) window.scrollTo(0, y); else window.scrollTo(0, 0);
+}
+
+const hidePill = () => $('#new-pill').classList.add('hidden');
+
+/** 読み進めている途中で新しい動画が届いたら、一覧は入れ替えずに知らせる（押すと先頭から作り直す） */
+function showPill() {
+  if (filters.q || filters.sort !== 'new') return;
+  const have = new Set(feed.list().map((v) => v.key));
+  const newest = feed.list()[0]?.date || '';
+  // 全件取得中は古い動画も届くので、いま先頭にある動画より新しいものだけを数える
+  const n = compute().filter((v) => !have.has(v.key) && v.date >= newest).length;
+  if (!n) return hidePill();
+  const pill = $('#new-pill');
+  pill.textContent = `↑ 新しい動画 ${n.toLocaleString()} 本`;
+  pill.style.top = `${Math.round(document.querySelector('#view-home header').getBoundingClientRect().bottom) + 8}px`;
+  pill.classList.remove('hidden');
+}
+
+/** 引っ張って新着を確認して、結果を知らせる */
+async function refresh() {
+  if (crawl.running) return toast('収集中です');
+  toast('新着を確認しています…');
+  const before = new Set(state.videos.map((v) => v.key));
+  await collect();
+  const n = state.videos.filter((v) => !before.has(v.key)).length;
+  const failed = state.sites.filter((s) => s.enabled && s.error).length;
+  const note = failed ? `（${failed} サイトは取得できませんでした）` : '';
+  toast((n ? `${n.toLocaleString()} 本の動画が増えました` : '新着はありません') + note);
+  if (n && location.hash === '#home' && window.scrollY < 300 && !isSheetOpen()) render({ keepScroll: true });
 }
 
 const commit = () => { save(); trackView(`home:${filters.view}`); render(); };
@@ -229,18 +259,16 @@ function init() {
   addEventListener('touchcancel', endPull);
   addEventListener('touchend', () => {
     if (pullStart == null) return;
-    if (pulled > 110) {
-      if (crawl.running) toast('収集中です');
-      else { toast('新着を確認しています…'); collect(); }
-    }
+    if (pulled > 110) { haptic(); refresh().catch(() => toast('取得できませんでした')); }
     endPull();
   });
 
   // データが増えたら、先頭付近を見ているときだけ作り直す（読み進めている途中で入れ替わらないように）
   const onData = debounce(() => {
     if (location.hash !== '#home') { dirty = true; return; }
-    if (window.scrollY < 300 && !isSheetOpen()) render({ keepScroll: true }); else renderChips();
+    if (window.scrollY < 300 && !isSheetOpen()) render({ keepScroll: true }); else { renderChips(); showPill(); }
   });
+  $('#new-pill').onclick = () => { render(); };
   on('data', () => { if (location.hash !== '#home') dirty = true; else onData(); });
   let favDirty = false;
   on('favstudios', () => { if (filters.view === 'fav') { dirty = true; favDirty = true; } if (location.hash === '#home') renderMeta(feed.list().length); });

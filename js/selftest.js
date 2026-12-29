@@ -5,7 +5,7 @@
 // ?dev と一緒に使う（例: http://localhost:8790/?dev&selftest）。試験で変えた状態（絞り込み・お気に入り）は最後に元に戻す。
 
 import { $, $$ } from './util.js';
-import { state, DEFAULT_SITES } from './data.js';
+import { state, emit, DEFAULT_SITES } from './data.js';
 import { allActors, getActor, isFavActor, toggleFavActor, videosOf } from './actors.js';
 import * as db from './db.js';
 import { filters } from './ui/home.js';
@@ -83,6 +83,27 @@ export async function runSelftest() {
     try {
       assert(await until(() => getComputedStyle(box.firstChild).opacity === '1', 2000), '画像が表示されない');
     } finally { box.remove(); }
+  });
+
+  await check('読み進めている途中の新着は、知らせを押すと先頭に出る', async () => {
+    location.hash = '#home';
+    const pill = document.querySelector('#new-pill');
+    assert(await until(() => document.querySelector('#home-grid:not(.stale) .card'), 3000), '動画のカードがない');
+    const top = state.byKey.get(document.querySelector('#home-grid .card').dataset.key); // サムネのある動画を元にする
+    const fake = { ...top, key: 'selftest:new', title: 'selftest の新着', date: '2999-01-01T00:00:00' };
+    window.scrollTo(0, 900);
+    state.videos.unshift(fake);
+    try {
+      emit('data');
+      assert(await until(() => !pill.classList.contains('hidden'), 3000), '知らせが出ない');
+      pill.click();
+      assert(pill.classList.contains('hidden') && window.scrollY === 0, '先頭へ戻らない');
+      assert(document.querySelector('#home-grid .card').dataset.key === fake.key, '新着が先頭にない');
+    } finally {
+      state.videos.splice(state.videos.indexOf(fake), 1);
+      emit('data');
+      window.scrollTo(0, 0);
+    }
   });
 
   await check('端末の保存: 接続が閉じられても開き直して読み書きできる', async () => {
