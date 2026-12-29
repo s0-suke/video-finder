@@ -236,6 +236,24 @@ export async function runSelftest() {
     assert(location.hash === '#home', `‹ の戻り先: ${location.hash}`);
   });
 
+  await check('出演者: 見つからないときは、同じ言葉で動画を探せて戻れる', async () => {
+    location.hash = '#actors';
+    await wait(800);
+    await typeInto('#aq', '一致しないはずの名前');
+    const find = $('#actors-list [data-find]');
+    if (!find) return '出演者の一覧がまだないので省略';
+    find.click();
+    await wait(800);
+    assert(location.hash === '#home' && $('#q').value === '一致しないはずの名前', '動画の検索に移らない');
+    $('#home-meta [data-back]').click();
+    await wait(800);
+    assert(location.hash === '#actors', `戻り先: ${location.hash}`);
+    $('#aq-clear').click();
+    await wait(400);
+    location.hash = '#home';
+    await wait(500);
+  });
+
   await check('ホーム: 国内 / 海外を切り替えられる', async () => {
     const seg = $('#home-region');
     if (seg.hidden) return '海外の掲載元なし';

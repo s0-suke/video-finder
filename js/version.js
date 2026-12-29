@@ -6,9 +6,14 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.47.1';
+export const VERSION = '1.47.2';
 
 export const CHANGELOG = [
+  {
+    version: '1.47.2',
+    date: '2026-12-30',
+    items: ['出演者の検索で見つからないとき、同じ言葉で動画を探せるボタンを出すようにしました'],
+  },
   {
     version: '1.47.1',
     date: '2026-12-30',

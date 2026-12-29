@@ -315,7 +315,8 @@ function renderActorList(keep = false) {
   $('#actors-meta').innerHTML = allActors().length ? `<span>${loadingTag ? '調べています…' : `${rows.length.toLocaleString()} 人`}</span>` : '';
   const noOverseas = activeRegion() === 'overseas' && !allActors().some((a) => a.overseas);
   actorsGrid.setRows(loadingTag ? [] : rows, noOverseas ? '海外の出演者はまだいません。設定の「海外の出演者（ThePornDB）」でトークンを入れると、照合した人がここに並びます'
-    : !allActors().length ? '' : af.mode === 'fav' ? 'お気に入りの出演者はまだいません。出演者の ♡ を押すと追加されます' : '見つかりません', keep === true);
+    : !allActors().length ? '' : af.mode === 'fav' ? 'お気に入りの出演者はまだいません。出演者の ♡ を押すと追加されます'
+    : af.q ? `見つかりません<div class="btn-row" style="justify-content:center"><button class="btn primary" type="button" data-find>「${esc(af.q)}」の動画を探す</button></div>` : '見つかりません', keep === true);
 }
 
 async function pickTag(id) {
@@ -339,6 +340,9 @@ async function pickTag(id) {
 
 function initActors() {
   actorsGrid = mountActorGrid($('#actors-list'));
+  $('#actors-list').addEventListener('click', (e) => {
+    if (e.target.closest('[data-find]')) showHome({ q: af.q, region: activeRegion() });
+  });
   bindSearch($('#aq'), $('#aq-clear'), (q) => { af.q = q; renderActorList(); });
   $('#actors-chips').onclick = (e) => {
     const b = e.target.closest('.chip');
