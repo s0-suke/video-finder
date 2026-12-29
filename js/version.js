@@ -6,9 +6,14 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.43.0';
+export const VERSION = '1.43.1';
 
 export const CHANGELOG = [
+  {
+    version: '1.43.1',
+    date: '2026-12-30',
+    items: ['出演者タブをはじめて開くとき、全員の取得を待たずに、取れた人から並ぶようにしました', '海外の出演者がまだいないときに、並べるための手順を表示するようにしました'],
+  },
   {
     version: '1.43.0',
     date: '2026-12-30',

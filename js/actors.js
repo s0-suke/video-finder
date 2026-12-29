@@ -85,12 +85,18 @@ export function syncIndex({ force = false, onProgress } = {}) {
     const last = await db.kvGet('actorIndexAt', 0);
     if (!force && sorted.some((a) => !a.overseas) && Date.now() - last < INDEX_TTL) return false;
     const rows = [];
+    const first = !sorted.some((a) => !a.overseas); // はじめての取得は、取れた分から画面に出す
     for (let page = 1, total = 1; page <= total; page++) {
       const { data, totalPages } = await wpGet(OTOKOKI, 'categories', {
         parent: ACTOR_ROOT, per_page: 100, page, orderby: 'count', order: 'desc', _fields: 'id,name,count,slug,link',
       });
       total = totalPages;
-      for (const c of data || []) rows.push(toRow(c));
+      const added = (data || []).map(toRow);
+      rows.push(...added);
+      if (first) {
+        for (const r of added) state.actors.set(r.id, { ...(state.actors.get(r.id) || {}), ...r });
+        resort();
+      }
       if (onProgress) onProgress(rows.length);
       await sleep(250); // 続けて取りすぎない
     }

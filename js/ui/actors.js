@@ -300,7 +300,9 @@ function renderActorList() {
   renderActorChips();
   // 出演者の一覧をまだ取得していないあいだは「0 人」と出さない
   $('#actors-meta').innerHTML = allActors().length ? `<span>${loadingTag ? '調べています…' : `${rows.length.toLocaleString()} 人`}</span>` : '';
-  actorsGrid.setRows(loadingTag ? [] : rows, !allActors().length ? '' : af.mode === 'fav' ? 'お気に入りの出演者はまだいません。出演者の ♡ を押すと追加されます' : '見つかりません');
+  const noOverseas = activeRegion() === 'overseas' && !allActors().some((a) => a.overseas);
+  actorsGrid.setRows(loadingTag ? [] : rows, noOverseas ? '海外の出演者はまだいません。設定の「海外の出演者（ThePornDB）」でトークンを入れると、照合した人がここに並びます'
+    : !allActors().length ? '' : af.mode === 'fav' ? 'お気に入りの出演者はまだいません。出演者の ♡ を押すと追加されます' : '見つかりません');
 }
 
 async function pickTag(id) {
@@ -353,13 +355,22 @@ function initActors() {
 export function openActors() {
   if (!actorsGrid) initActors();
   const empty = !allActors().some((a) => !a.overseas);
+  const note = $('#actors-note');
+  note.classList.add('hidden');
   if (empty) {
-    const note = $('#actors-note');
-    note.textContent = '出演者の一覧を取得しています…（初回だけ）';
-    note.classList.remove('hidden');
-    syncIndex({ onProgress: (n) => { note.textContent = `出演者の一覧を取得しています… ${n.toLocaleString()} 人`; } })
+    // 海外の一覧を見ているときは、国内の取得の進み具合を出さない
+    const show = (text) => { note.textContent = text; note.classList.toggle('hidden', activeRegion() === 'overseas'); };
+    show('出演者の一覧を取得しています…（初回だけ）');
+    let pages = 0;
+    syncIndex({
+      onProgress: (n) => {
+        show(`出演者の一覧を取得しています… ${n.toLocaleString()} 人`);
+        // 最初の 100 人が届いたらすぐ並べる。あとは時々描き直す
+        if (location.hash === '#actors' && pages++ % 10 === 0) renderActorList();
+      },
+    })
       .then(() => { note.classList.add('hidden'); if (location.hash === '#actors') renderActorList(); })
-      .catch(() => { note.textContent = '通信できませんでした。あとでもう一度開いてください'; });
+      .catch(() => show('通信できませんでした。あとでもう一度開いてください'));
   } else {
     syncIndex().catch(() => {}); // 古ければ（7 日）裏で更新
   }
