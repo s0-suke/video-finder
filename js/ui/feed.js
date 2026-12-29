@@ -79,7 +79,7 @@ on('favs', () => {
  *   group(v): 日付などの見出し（前のカードと違うときに区切りを入れる）。省略可
  *   dateBy(): 'post' | 'release'（カードの日付）。省略可
  *   onMissing(v): 一覧にない動画のカードを押したとき。省略可
- * 返り値: { setList(videos), list(), more() }
+ * 返り値: { setList(videos, { keep }), list(), more() }
  */
 export function createFeed({ grid, sentinel, stateEl, empty, group, dateBy, onMissing }) {
   let list = [];
@@ -123,12 +123,15 @@ export function createFeed({ grid, sentinel, stateEl, empty, group, dateBy, onMi
   });
 
   return {
-    setList(next) {
+    // keep: 同じ一覧の描き直し。読み進めた分まで描いて、スクロール位置を戻せるようにする
+    setList(next, { keep = false } = {}) {
+      const before = keep ? shown : 0;
       list = next;
       shown = 0;
       lastGroup = null;
       grid.innerHTML = '';
       more();
+      while (shown < Math.min(before, list.length)) more();
       stateEl.innerHTML = list.length ? '' : empty();
     },
     list: () => list,

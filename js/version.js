@@ -6,9 +6,19 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.50.3';
+export const VERSION = '1.51.0';
 
 export const CHANGELOG = [
+  {
+    version: '1.51.0',
+    date: '2026-12-30',
+    items: [
+      '履歴・お気に入りで読み進めた位置が、詳細を閉じたあとも保たれるようにしました',
+      'iPhone アプリで、長押しや引っ張って更新の手応えが返らなかったのを直しました',
+      'スタジオ一覧の検索欄が、キーボードに隠れないようにしました',
+      'VoiceOver で、詳細を開いている間は後ろの一覧を読み上げないようにしました',
+    ],
+  },
   {
     version: '1.50.3',
     date: '2026-12-30',

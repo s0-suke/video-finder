@@ -63,7 +63,7 @@ export function openStudioPicker({ current = '', onPick }) {
     <h2 style="margin-top:0">スタジオ</h2>
     <input class="picker-q" type="search" placeholder="スタジオ名で探す" aria-label="スタジオ名で探す" autocomplete="off">
     <div class="picker-list"></div>
-  `);
+  `, { tall: true });
   const q = el.querySelector('.picker-q');
   const list = el.querySelector('.picker-list');
   const byKey = new Map(state.studios.map((s) => [s.key, s]));

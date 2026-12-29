@@ -18,7 +18,7 @@ let dirty = true;
 
 export const favSegment = () => seg;
 
-function render() {
+function render({ keep = false } = {}) {
   dirty = false;
   for (const b of document.querySelectorAll('#favs-seg button')) {
     const f = b.dataset.seg === seg;
@@ -31,7 +31,7 @@ function render() {
   if (seg === 'videos') {
     const match = videoMatcher(query);
     const list = favKeys().map((k) => state.byKey.get(k) || missingVideo(k, favRow(k))).filter(match);
-    feed.setList(list);
+    feed.setList(list, { keep });
     $('#favs-meta').textContent = `${list.length.toLocaleString()} 本${query ? '（検索中）' : ''}`;
   } else {
     const ids = new Set(favActorIds());
@@ -49,7 +49,9 @@ function init() {
     onMissing: async (v) => {
       if (!confirm(`「${v.title}」は、いまの一覧にありません（掲載元を外したか、掲載が終わっています）。\nお気に入りから外しますか？`)) return;
       await toggleFav(v);
-      render();
+      const y = window.scrollY;
+      render({ keep: true });
+      window.scrollTo(0, y);
     },
   });
   grid = mountActorGrid($('#favs-actors-list'));
@@ -73,7 +75,7 @@ function init() {
   const refresh = () => {
     if (!dirty || location.hash !== '#favs') return;
     const y = window.scrollY;
-    render();
+    render({ keep: true });
     window.scrollTo(0, y);
   };
   addEventListener('vffavsmenu', refresh);

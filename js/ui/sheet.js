@@ -104,10 +104,17 @@ function freshSheet(el) {
   return fresh;
 }
 
+const setBehind = (on) => {
+  for (const x of document.querySelectorAll('.tab-page, #view-actor, #dock')) x.inert = on;
+};
+
 function show(el) {
   if (!isSheetOpen()) history.pushState({ sheet: true }, '');
   el.style.transform = '';
   el.classList.add('open');
+  el.setAttribute('role', 'dialog');
+  el.setAttribute('aria-modal', 'true');
+  setBehind(true);
   $('#backdrop').classList.add('open');
   document.body.style.overflow = 'hidden';
   placeMini();
@@ -123,6 +130,9 @@ export function hide() {
   closing = false;
   // 再生中なら、いま映像がある位置（指で引いた位置）から、下の帯へ縮める
   const from = isDetail(el) && isPlaying(el) ? el.querySelector('.hero').getBoundingClientRect() : null;
+  el.removeAttribute('role');
+  el.removeAttribute('aria-modal');
+  setBehind(false);
   // 画面の切り替え（ディープリンクなど）でシートを履歴を戻さずに閉じたとき、残ったシートの印を外す（次のシートの戻る操作が空振りしないように）
   if (history.state && history.state.sheet) history.replaceState({ ...history.state, sheet: false }, '');
   const backdrop = $('#backdrop');

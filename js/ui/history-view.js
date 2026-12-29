@@ -11,11 +11,11 @@ let feed = null;
 let query = '';
 let dirty = true;
 
-function render() {
+function render({ keep = false } = {}) {
   dirty = false;
   const match = videoMatcher(query);
   const list = recentKeys().map((k) => state.byKey.get(k) || missingVideo(k, historyRow(k))).filter(match);
-  feed.setList(list);
+  feed.setList(list, { keep });
   $('#history-meta').textContent = `${list.length.toLocaleString()} 本${query ? '（検索中）' : ''}`;
 }
 
@@ -35,7 +35,7 @@ function init() {
   const refresh = () => {
     if (!dirty || location.hash !== '#history') return;
     const y = window.scrollY;
-    render();
+    render({ keep: true });
     window.scrollTo(0, y);
   };
   on('history', () => { dirty = true; if (!isSheetOpen()) refresh(); });

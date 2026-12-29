@@ -82,5 +82,6 @@ export function setChips(el, html, selected) {
 
 /** 手応えを返す（iPhone アプリ版だけ。Safari には振動の仕組みがないので何もしない） */
 export function haptic(style = 'medium') {
-  try { window.webkit.messageHandlers.vf.postMessage({ type: 'haptic', style }); } catch { /* アプリ版でなければ何もしない */ }
+  // アプリ側の受け口は、ページとは別の JavaScript の世界にあって直接は呼べないので、DOM のイベントで伝える（種類はイベント名で分ける）
+  dispatchEvent(new Event(style === 'medium' ? 'vf-haptic-medium' : 'vf-haptic-success'));
 }
