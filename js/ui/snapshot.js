@@ -24,10 +24,34 @@ export function showSnapshot() {
   const view = document.querySelector('#view-home');
   const grid = document.querySelector('#home-grid');
   grid.innerHTML = snap.html;
-  grid.classList.add('stale'); // まだ押せない
+  grid.classList.add('stale');
+  rememberTap(grid);
   const meta = document.querySelector('#home-meta');
   if (snap.count) { const s = document.createElement('span'); s.textContent = snap.count; meta.replaceChildren(s); }
   view.classList.remove('hidden');
+}
+
+let tapped = null;
+
+/** 読み込み中のカードを押したら覚えておき、印を付ける（一覧ができたら、そのカードを開く） */
+export function rememberTap(grid) {
+  const onTap = (e) => {
+    if (!grid.classList.contains('stale')) return grid.removeEventListener('click', onTap, true);
+    e.stopPropagation();
+    const c = e.target.closest('.card[data-key]');
+    if (!c) return;
+    for (const x of grid.querySelectorAll('.card.pending')) x.classList.remove('pending');
+    c.classList.add('pending');
+    tapped = c.dataset.key;
+  };
+  grid.addEventListener('click', onTap, true);
+}
+
+/** 読み込み中に押されたカードの key（一度だけ返す） */
+export function takeTap() {
+  const k = tapped;
+  tapped = null;
+  return k;
 }
 
 export function clearSnapshot() {

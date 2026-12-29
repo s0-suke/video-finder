@@ -9,6 +9,7 @@ import { state, emit, DEFAULT_SITES } from './data.js';
 import { allActors, getActor, isFavActor, toggleFavActor, videosOf } from './actors.js';
 import * as db from './db.js';
 import { filters } from './ui/home.js';
+import { rememberTap, takeTap } from './ui/snapshot.js';
 import { recentKeys } from './history.js';
 import { isFav, toggleFav } from './favorites.js';
 import { isSheetOpen, miniPlayer, closeSheet, closeMini } from './ui/sheet.js';
@@ -351,6 +352,17 @@ export async function runSelftest() {
     assert(!document.querySelector('.sheet.closing'), '閉じる途中の画面が残っている');
     assert(!card.querySelector('.thumb').style.visibility, 'サムネイルが隠れたまま');
     await tab('actors');
+  });
+
+  await check('起動: 読み込み中に押したカードを覚えておく', async () => {
+    const grid = document.createElement('div');
+    grid.className = 'grid stale';
+    grid.innerHTML = '<button class="card" data-key="x1"><div class="thumb"></div></button>';
+    rememberTap(grid);
+    grid.firstChild.click();
+    assert(grid.firstChild.classList.contains('pending'), '押した印が付かない');
+    assert(takeTap() === 'x1', 'key を覚えていない');
+    assert(takeTap() === null, '二度返した');
   });
 
   await check('出演者: ♥ でお気に入りに付け外しでき、詳細ページを開ける', async () => {

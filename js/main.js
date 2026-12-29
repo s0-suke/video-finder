@@ -2,7 +2,7 @@
 
 import { $, initImageFade } from './util.js';
 import { openDB } from './db.js';
-import { loadAll, rebuild, on } from './data.js';
+import { state, loadAll, rebuild, rebuildAsync, on } from './data.js';
 import { crawl, initCrawler, maybeAutoCollect, backfillProgress, repairCodes } from './crawler.js';
 import * as player from './player.js';
 import * as favorites from './favorites.js';
@@ -24,9 +24,10 @@ import { openHistory } from './ui/history-view.js';
 import { openFavs, favSegment } from './ui/favs.js';
 import { openActors, renderActorPage, initActorPage, actorIdFromHash, actorBack, actorFrom, dropSnapshots, takePush, enterActor } from './ui/actors.js';
 import { slideOut, settle } from './ui/nav.js';
-import { showSnapshot } from './ui/snapshot.js';
+import { showSnapshot, takeTap } from './ui/snapshot.js';
 import { initPeek } from './ui/peek.js';
 import { initZoom } from './ui/zoom.js';
+import { openDetail } from './ui/detail.js';
 
 // 開いているページだけを表示する。ページは URL のハッシュで決まる（ui/tabbar.js の pageOf）
 const PAGES = { home: '#view-home', actors: '#view-actors', history: '#view-history', favs: '#view-favs', actor: '#view-actor', settings: '#view-settings' };
@@ -125,10 +126,18 @@ async function boot() {
   document.documentElement.classList.add('fade-img');
   initLayout(); // 列数を先に決めてから、前回の先頭を出す
   showSnapshot();
+  // 読み込み中でもタブは押せるようにする（行き先だけ覚えて、できあがったら開く。initTabbar が置き換える）
+  $('#tabbar').onclick = (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    window.history.replaceState(window.history.state, '', `${location.pathname}${location.search}#${b.dataset.tab}`);
+    for (const x of $('#tabbar').querySelectorAll('button')) x.classList.toggle('on', x === b);
+  };
   await openDB();
   // 投稿と発売日の対応表を読んでから、一覧を 1 回だけ作る（6 万件の作り直しは iPhone で 1 秒前後かかる）
   await Promise.all([loadAll(), loadRelease()]);
-  rebuild();
+  // 区切りながら作る（作っているあいだも、タップの手応えを返せるように）
+  if (!(await rebuildAsync())) rebuild();
   await initCrawler();
   await Promise.all([favorites.init().then(() => sync.init()), history.init(), player.init(), details.init(), initRelease(), initActors(), initAnalytics(), performers.init()]);
 
@@ -159,6 +168,13 @@ async function boot() {
   if (pageOf() === 'home' && location.hash !== '#home') window.history.replaceState(window.history.state, '', `${location.pathname}${location.search}#home`);
   route();
   addEventListener('hashchange', route);
+  // 読み込み中に押されたカードがあれば開く
+  const tapped = takeTap();
+  if (tapped && pageOf() === 'home') {
+    const card = document.querySelector(`#home-grid .card[data-key="${CSS.escape(tapped)}"]`);
+    if (card) card.click();
+    else if (state.byKey.has(tapped)) openDetail(state.byKey.get(tapped));
+  }
   // ホームを検索語などを指定して開くとき（ui/home.js の showHome）は、下に残っているホームを使わず、先頭から作り直す
   addEventListener('vfshowhome', () => { underPage = ''; scrollAt.home = 0; });
 

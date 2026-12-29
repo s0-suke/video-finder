@@ -425,7 +425,9 @@ html.cols-1 .cols-toggle .ic-two { display: none; }
 .top-search .search { min-width: 0; }
 
 /* 起動直後に出す前回の先頭（ui/snapshot.js）。一覧ができるまでは押せない */
-.grid.stale { pointer-events: none; }
+.grid.stale .qfav { pointer-events: none; }
+.card.pending .thumb::after { content: ''; position: absolute; inset: 0; margin: auto; width: 26px; height: 26px; border-radius: 50%; border: 3px solid rgba(255, 255, 255, .35); border-top-color: #fff; box-shadow: 0 0 0 200vmax rgba(0, 0, 0, .35); animation: pending-spin .8s linear infinite; }
+@keyframes pending-spin { to { transform: rotate(360deg); } }
 
 /* ───────── 触った感触（ネイティブのアプリに寄せる） ───────── */
 /* 画像は読み込めたらふわっと出す（util.js の initImageFade） */

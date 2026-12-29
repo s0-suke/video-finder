@@ -6,9 +6,14 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.37.3';
+export const VERSION = '1.38.0';
 
 export const CHANGELOG = [
+  {
+    version: '1.38.0',
+    date: '2026-12-30',
+    items: ['起動してすぐ、読み込みが終わる前に動画やタブを押しても受け付けるようにしました（読み込めたら開きます）'],
+  },
   {
     version: '1.37.3',
     date: '2026-12-30',
