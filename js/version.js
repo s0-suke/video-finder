@@ -6,9 +6,14 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.43.3';
+export const VERSION = '1.43.4';
 
 export const CHANGELOG = [
+  {
+    version: '1.43.4',
+    date: '2026-12-30',
+    items: ['出演者の詳細のタグの行間を詰めて、出演作品が早く見えるようにしました'],
+  },
   {
     version: '1.43.3',
     date: '2026-12-30',
