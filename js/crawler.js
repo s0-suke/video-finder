@@ -286,6 +286,17 @@ async function crawlSite(site, { full = false } = {}) {
   emit('progress');
 }
 
+/** 収集して、結果を知らせる文にする（手で始めたとき用）。収集中なら何もせず null */
+export async function collectWithResult(opts = {}) {
+  if (crawl.running) return null;
+  const before = new Set(state.videos.map((v) => v.key));
+  await collect(opts);
+  const n = state.videos.filter((v) => !before.has(v.key)).length;
+  const failed = state.sites.filter((s) => (opts.siteId ? s.id === opts.siteId : s.enabled) && s.error).length;
+  const note = failed ? `（${failed} サイトは取得できませんでした）` : '';
+  return { n, text: (n ? `${n.toLocaleString()} 本の動画が増えました` : '新着はありません') + note };
+}
+
 export async function collect({ siteId, full = false } = {}) {
   if (crawl.running) return;
   crawl.running = true;
@@ -294,7 +305,9 @@ export async function collect({ siteId, full = false } = {}) {
   try {
     const targets = state.sites.filter((s) => (siteId ? s.id === siteId : s.enabled));
     await Promise.all(targets.map((s) => crawlSite(s, { full })));
-    await db.kvSet('lastCollect', Date.now());
+    // どのサイトも取得できなかったときは「収集した」ことにしない（通信が戻ったら、間隔を待たずに取り直す）
+    if (targets.length && targets.every((s) => s.error)) lastFail = Date.now();
+    else await db.kvSet('lastCollect', Date.now());
   } finally {
     clearTimeout(rebuildTimer); rebuildTimer = null;
     // 区切りながら作り直す（収集の終わりに、スクロールやタップが一瞬止まらないように）
@@ -373,8 +386,9 @@ export async function repairCodes() {
 // 全件取得が終わっていないサイトは、自動収集の間隔の設定やエラーに関係なく再開する
 // （エラーになったサイトは 5 分おいてから）。それ以外は前回から一定時間経っていれば新着を取りに行く
 const RETRY_MS = 5 * 60 * 1000;
+let lastFail = 0; // 全サイトが失敗した時刻。続けて取りに行かないように
 export async function maybeAutoCollect() {
-  if (crawl.running || !navigator.onLine) return;
+  if (crawl.running || !navigator.onLine || Date.now() - lastFail < RETRY_MS) return;
   const unfinished = !DEV && state.sites.some((s) => s.enabled && !s.backfillDone &&
     (!s.error || Date.now() - new Date(s.lastRun || 0).getTime() > RETRY_MS));
   const min = await db.kvGet('intervalMin', 30);

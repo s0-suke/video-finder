@@ -6,9 +6,19 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.47.4';
+export const VERSION = '1.48.0';
 
 export const CHANGELOG = [
+  {
+    version: '1.48.0',
+    date: '2026-12-30',
+    items: [
+      'ホームのタブの新着の数は、ホームの先頭を見ると消え、そのあと見つかった分を数えます',
+      '設定から収集したとき、増えた本数と失敗したサイト数を知らせます',
+      '取得できないサイトがあるときは、ホームの件数の横に表示します（押すと設定へ）',
+      'すべてのサイトの取得に失敗したときは、次の自動収集を待ちすぎないようにしました',
+    ],
+  },
   {
     version: '1.47.4',
     date: '2026-12-30',

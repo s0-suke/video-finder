@@ -30,15 +30,23 @@ export function switchHash(hash) {
   dispatchEvent(new HashChangeEvent('hashchange'));
 }
 
+// ホームの先頭（いちばん新しい動画）を最後に見た時刻
+const SEEN_KEY = 'vfHomeSeen';
+const seenAt = () => { try { return +localStorage.getItem(SEEN_KEY) || 0; } catch { return 0; } };
+const markSeen = () => { try { localStorage.setItem(SEEN_KEY, String(Date.now())); } catch { /* 保存できなければ数え続ける */ } };
+const seesNewest = () => !document.hidden && pageOf() === 'home' && scrollY < 300 && $('#new-pill').classList.contains('hidden');
+
 export function renderTabs() {
   const cur = current();
   for (const b of $$('#tabbar button')) {
     b.classList.toggle('on', b.dataset.tab === cur);
     if (b.dataset.tab === cur) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   }
-  // 新着の数（ホームのタブのバッジ）
+  // 新着の数（ホームのタブのバッジ）。ホームの先頭を見たら 0 に戻り、そのあと見つかった分を数える
+  if (seesNewest()) markSeen();
+  const seen = seenAt();
   let n = 0;
-  for (const v of state.videos) if (isNew(v)) n++;
+  for (const v of state.videos) if (isNew(v) && v.seenAt > seen) n++;
   const badge = $('#new-badge');
   badge.textContent = n > 99 ? '99+' : String(n);
   badge.classList.toggle('on', n > 0);
@@ -57,6 +65,8 @@ export function initTabbar() {
     switchHash(`#${tab}`);
   };
   addEventListener('hashchange', renderTabs);
+  // 読み進めたあと先頭に戻ったときも、バッジを消す
+  addEventListener('scroll', debounce(() => { if ($('#new-badge').classList.contains('on') && seesNewest()) renderTabs(); }, 300), { passive: true });
   on('data', debounce(renderTabs, 500)); // 収集のたびに、数千本を数え直さない
   renderTabs();
 }

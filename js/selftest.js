@@ -254,6 +254,32 @@ export async function runSelftest() {
     await wait(500);
   });
 
+  await check('ホーム: 新着のバッジは先頭を見ると消え、取得できないサイトは知らせる', async () => {
+    const kept = localStorage.getItem('vfHomeSeen');
+    await tab('actors');
+    localStorage.setItem('vfHomeSeen', '0');
+    dispatchEvent(new HashChangeEvent('hashchange'));
+    await wait(300);
+    const before = $('#new-badge').classList.contains('on');
+    await tab('home');
+    window.scrollTo(0, 0);
+    await wait(300);
+    assert(!$('#new-badge').classList.contains('on'), '先頭を見てもバッジが残る');
+    if (kept) localStorage.setItem('vfHomeSeen', kept);
+    const s = state.sites.find((x) => x.enabled);
+    const was = s.error;
+    s.error = true;
+    emit('favstudios'); // 件数の行を描き直す
+    assert($('#home-meta [data-settings]'), '失敗の知らせが出ない');
+    $('#home-meta [data-settings]').click();
+    await wait(300);
+    assert(location.hash === '#settings', '設定が開かない');
+    s.error = was;
+    await tab('home');
+    emit('favstudios');
+    return before ? 'バッジあり→消えた' : '新着なし';
+  });
+
   await check('ホーム: 国内 / 海外を切り替えられる', async () => {
     const seg = $('#home-region');
     if (seg.hidden) return '海外の掲載元なし';

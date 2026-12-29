@@ -7,7 +7,7 @@
 
 import { $, esc, toast, debounce, haptic, setChips } from '../util.js';
 import { state, on, isNew, regionOf, hasOverseas } from '../data.js';
-import { crawl, collect, backfillProgress } from '../crawler.js';
+import { crawl, collectWithResult, backfillProgress } from '../crawler.js';
 import { descendantKeys } from '../studios.js';
 import { favStudioKeys, isFavStudio, toggleFavStudio } from '../studio-favs.js';
 import { track, trackView } from '../analytics.js';
@@ -16,6 +16,7 @@ import { openFilters, openStudioPicker } from './filters.js';
 import { isSheetOpen } from './sheet.js';
 import { getRegion, setRegion, syncRegionToggles } from './region.js';
 import { actorNav, restoreActorNav } from './actors.js';
+import { switchHash } from './tabbar.js';
 import { saveSnapshot } from './snapshot.js';
 
 const CHIP_STUDIOS = 12;
@@ -115,7 +116,10 @@ function renderMeta(count) {
     ? `<button class="cond star ${isFavStudio(filters.studio) ? 'on' : ''}" data-favstudio aria-pressed="${isFavStudio(filters.studio)}">${isFavStudio(filters.studio) ? '★ お気に入り中' : '☆ お気に入りにする'}</button>`
     : '';
   const back = trail.length ? '<button class="cond back" data-back>‹ 前の一覧に戻る</button>' : '';
-  $('#home-meta').innerHTML = `${back}<span>${count.toLocaleString()} 件</span>` +
+  // 取得できないサイトがあるときは知らせる（押すと設定で理由が分かる）。収集中は結果がまだなので出さない
+  const failed = crawl.running ? 0 : state.sites.filter((s) => s.enabled && s.error).length;
+  const fail = failed ? `<button class="cond fail" data-settings>⚠ ${failed} サイト取得できません ›</button>` : '';
+  $('#home-meta').innerHTML = `${back}<span>${count.toLocaleString()} 件</span>` + fail +
     conditions().map((c) => `<button class="cond" data-clear="${c.id}" aria-label="${esc(c.label)}を外す">${esc(c.label)} <b>×</b></button>`).join('') + star;
 }
 
@@ -171,12 +175,8 @@ function showPill() {
 async function refresh() {
   if (!navigator.onLine) return toast('インターネットに接続されていません');
   if (crawl.running) return toast('収集中です');
-  const before = new Set(state.videos.map((v) => v.key));
-  await collect();
-  const n = state.videos.filter((v) => !before.has(v.key)).length;
-  const failed = state.sites.filter((s) => s.enabled && s.error).length;
-  const note = failed ? `（${failed} サイトは取得できませんでした）` : '';
-  toast((n ? `${n.toLocaleString()} 本の動画が増えました` : '新着はありません') + note);
+  const { n, text } = await collectWithResult();
+  toast(text);
   if (n && location.hash === '#home' && window.scrollY < 300 && !isSheetOpen()) render({ keepScroll: true });
 }
 
@@ -277,6 +277,7 @@ function init() {
   $('#filter-btn').onclick = () => openFilters(filters, (v) => { if (v.sort === 'random') shuffleSeed = String(Math.random()); Object.assign(filters, v); commit(); });
   const onClick = (e) => {
     if (e.target.closest('[data-back]')) return goBack();
+    if (e.target.closest('[data-settings]')) return switchHash('#settings');
     const other = e.target.closest('[data-other]');
     if (other) { // 「前の一覧に戻る」は残したまま、区分だけ移る
       moving = true;
@@ -341,7 +342,11 @@ function init() {
   $('#new-pill').onclick = () => { render(); };
   on('data', () => { if (location.hash !== '#home') dirty = true; else onData(); });
   // 一覧が空のあいだは、収集の始まりに合わせて案内を書き直す（はじめての起動で「データがありません」のままにしない）
-  on('progress', () => { if (!feed.list().length) $('#home-state').innerHTML = emptyText(); });
+  let running = false;
+  on('progress', () => {
+    if (!feed.list().length) $('#home-state').innerHTML = emptyText();
+    if (running !== crawl.running) { running = crawl.running; renderMeta(feed.list().length); } // 取得の失敗の知らせを出し入れする
+  });
   let favDirty = false;
   on('favstudios', () => { if (filters.view === 'fav') { dirty = true; favDirty = true; } if (location.hash === '#home') renderMeta(feed.list().length); });
   on('sheetclose', () => { if (favDirty && location.hash === '#home') { favDirty = false; render({ keepScroll: true }); } });

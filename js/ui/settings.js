@@ -2,10 +2,10 @@
 //
 // 他のモジュールは registerSettingsSection() で設定画面に項目を足せる
 
-import { $, esc } from '../util.js';
+import { $, esc, toast } from '../util.js';
 import * as db from '../db.js';
 import { state, on, rebuild, emit, saveSite } from '../data.js';
-import { crawl, collect, addSite, removeSite, wipeData } from '../crawler.js';
+import { crawl, collect, collectWithResult, addSite, removeSite, wipeData } from '../crawler.js';
 
 const sections = [];
 
@@ -59,6 +59,12 @@ function renderSections() {
   }
 }
 
+// 手で始めた収集は、終わったら結果を知らせる
+async function collectAndReport(opts) {
+  const r = await collectWithResult(opts);
+  if (r) toast(r.text);
+}
+
 export function openSettings() {
   renderSettings();
   renderSections();
@@ -77,12 +83,12 @@ export function initSettings() {
       return renderSettings();
     }
     const c = e.target.closest('[data-collect]');
-    if (c) return collect({ siteId: +c.dataset.collect });
+    if (c) return collectAndReport({ siteId: +c.dataset.collect });
     const d = e.target.closest('[data-del]');
     if (d && confirm('このサイトと収集済みデータを削除しますか？')) { await removeSite(+d.dataset.del); renderSettings(); }
   };
-  $('#collect-all').onclick = () => collect();
-  $('#collect-full').onclick = () => { if (confirm('全ページを取り直します。時間と通信量がかかりますがよいですか？')) collect({ full: true }); };
+  $('#collect-all').onclick = () => collectAndReport();
+  $('#collect-full').onclick = () => { if (confirm('全ページを取り直します。時間と通信量がかかりますがよいですか？')) collectAndReport({ full: true }); };
   $('#interval').onchange = () => db.kvSet('intervalMin', +$('#interval').value);
   $('#add-form').onsubmit = async (e) => {
     e.preventDefault();
