@@ -15,6 +15,7 @@ import { createFeed, bindSearch, videoMatcher } from './feed.js';
 import { openFilters, openStudioPicker } from './filters.js';
 import { isSheetOpen } from './sheet.js';
 import { getRegion, setRegion, syncRegionToggles } from './region.js';
+import { actorNav, restoreActorNav } from './actors.js';
 import { saveSnapshot } from './snapshot.js';
 
 const CHIP_STUDIOS = 12;
@@ -178,7 +179,8 @@ const commit = () => { trail.length = 0; save(); trackView(`home:${filters.view}
 
 /** ホームを、検索語・スタジオを指定して開く（詳細のタグ・スタジオから）。タブの切り替えは main.js のハッシュで行う */
 export function showHome({ q = '', studio = '', region = studio ? 'japan' : getRegion() } = {}) {
-  trail.push({ hash: location.hash || '#home', filters: { ...filters }, y: window.scrollY });
+  const hash = location.hash || '#home';
+  trail.push({ hash, filters: { ...filters }, y: window.scrollY, actor: hash.startsWith('#actor/') ? actorNav() : null });
   if (trail.length > 20) trail.shift();
   moving = true;
   setRegion(region);
@@ -206,10 +208,16 @@ function goBack() {
   moving = false;
   Object.assign(filters, prev.filters);
   if (search) search.put(filters.q);
+  if (!trail.length) save(); // 区分の切り替えで消えた、自分で選んだ条件を残し直す
   dirty = true;
   dispatchEvent(new Event('vfshowhome'));
-  goHash(prev.hash);
+  // 出演者のページへ戻るときは、先に下にあったタブを出してから重ねる
+  goHash(prev.actor ? prev.actor.from : prev.hash);
   dispatchEvent(new CustomEvent('vfrestore', { detail: prev.y }));
+  if (prev.actor) {
+    restoreActorNav(prev.actor);
+    goHash(prev.hash);
+  }
 }
 
 /** タブバーのホームをもう一度押したとき: 先頭へ。先頭なら、絞り込みを外して「すべて」へ */

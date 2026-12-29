@@ -97,6 +97,15 @@ export function actorBack() {
   return { hash: /^#actor\//.test(actorFrom) ? '#actors' : actorFrom };
 }
 
+/** いまの出演者ページの戻り先と位置を控える（検索結果へ移ったあと、restoreActorNav で元に戻す） */
+export const actorNav = () => ({ from: actorFrom, trail: trail.map((t) => ({ ...t, snap: null })), top: layer().scrollTop });
+
+export function restoreActorNav(s) {
+  actorFrom = s.from;
+  trail = s.trail;
+  restoreTop = s.top;
+}
+
 export const actorIdFromHash = () => {
   const m = location.hash.match(/^#actor\/(-?\d+)$/);
   return m ? +m[1] : null;

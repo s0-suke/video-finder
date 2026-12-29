@@ -6,9 +6,14 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.45.2';
+export const VERSION = '1.45.3';
 
 export const CHANGELOG = [
+  {
+    version: '1.45.3',
+    date: '2026-12-30',
+    items: ['「前の一覧に戻る」で出演者のページへ戻ったときに、下の画面や戻り先がずれることがあったのを直しました'],
+  },
   {
     version: '1.45.2',
     date: '2026-12-30',

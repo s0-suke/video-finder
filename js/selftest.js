@@ -217,6 +217,25 @@ export async function runSelftest() {
     window.scrollTo(0, 0);
   });
 
+  await check('出演者のページから検索して戻っても、下の画面と戻り先が保たれる', async () => {
+    const card = $('#home-grid .card');
+    const { gotoActor } = await import('./ui/actors.js');
+    const id = [...state.actors.keys()][0];
+    if (!id || !card) return '出演者がまだないので省略';
+    gotoActor(id);
+    await wait(800);
+    const { showHome } = await import('./ui/home.js');
+    showHome({ q: '一致しないはずの検索語' });
+    await wait(800);
+    $('#home-meta [data-back]').click();
+    await wait(1200);
+    assert(location.hash === `#actor/${id}`, `戻り先: ${location.hash}`);
+    assert(!$('#view-home').classList.contains('hidden') && cards('#home-grid') > 0, '下のホームが元に戻らない');
+    $('#actor-back').click();
+    await wait(1200);
+    assert(location.hash === '#home', `‹ の戻り先: ${location.hash}`);
+  });
+
   await check('ホーム: 国内 / 海外を切り替えられる', async () => {
     const seg = $('#home-region');
     if (seg.hidden) return '海外の掲載元なし';
