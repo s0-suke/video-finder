@@ -4,6 +4,9 @@
 //   （以前はページそのものを右へずらしていたので、iPhone が全体を縮小して表示してしまった）
 // - 下のページは消さずに残すので、戻ったときは見ていた位置のまま。指で払っている間も下に見える
 // - 出演者から出演者へ移ったときは、前のページの写し（snapshot）を層の下に残す
+// - 一覧の写真から広がって開いたページ（zoom.js）は、引くと指に付いて小さくなり、写真へ戻る
+
+import { dragTransform } from './zoom.js';
 
 const EASE = 'cubic-bezier(.32,.72,0,1)';
 const MS = 320;
@@ -29,6 +32,8 @@ const shift = (dx, width) => `translateX(${-PARALLAX * (width - dx)}px)`;
 /** 下のページ（under）のずれを戻す */
 export function settle(layer, under) {
   layer.style.transform = '';
+  layer.style.transformOrigin = '';
+  layer.style.borderRadius = '';
   layer.classList.remove('moving');
   if (under) under.style.transform = '';
 }
@@ -59,10 +64,17 @@ export function slideOut(layer, under, from = 0) {
  * 画面のどこからでも右へ払うと戻る。指に合わせて層がずれ、一定以上か勢いがあれば戻る。
  *   getUnder(): 下に見えるもの
  *   onBack(from): 戻ると決まった（from = いまのずれ px）
+ *   zoomed(): 写真から広がって開いたページか。そのときは指に付いて小さくなり、上端からの引き下げでも戻る
  */
-export function bindSwipeBack(layer, { getUnder, onBack }) {
-  let start = null, locked = false, dx = 0, samples = [];
+export function bindSwipeBack(layer, { getUnder, onBack, zoomed = () => false }) {
+  let start = null, locked = false, zoom = false, dx = 0, dy = 0, samples = [];
   const cancel = () => {
+    if (zoom && locked) {
+      const from = layer.style.transform;
+      start = null; locked = false; dx = 0; dy = 0;
+      animate(layer, from, 'translate(0px, 0px) scale(1)', 220).then(() => settle(layer, getUnder()));
+      return;
+    }
     const under = getUnder();
     const w = layer.clientWidth;
     const from = dx;
@@ -77,22 +89,32 @@ export function bindSwipeBack(layer, { getUnder, onBack }) {
     if (locked && e.touches.length > 1) return cancel(); // 引いている途中で 2 本目の指が触れたら、元へ戻す
     start = null; locked = false; dx = 0;
     if (e.touches.length !== 1) return;
-    start = { x: e.touches[0].clientX, y: e.touches[0].clientY };
-    samples = [{ x: start.x, t: e.timeStamp }];
+    start = { x: e.touches[0].clientX, y: e.touches[0].clientY, top: layer.scrollTop <= 0 };
+    zoom = zoomed();
+    samples = [{ x: start.x, y: start.y, t: e.timeStamp }];
   }, { passive: true });
   layer.addEventListener('touchmove', (e) => {
     if (!start) return;
     const x = e.touches[0].clientX - start.x, y = e.touches[0].clientY - start.y;
+    const down = zoom && start.top && y > 0 && Math.abs(x) < y * 0.8;
+    if (down && e.cancelable) e.preventDefault(); // 上端のゴムのような動き（スクロール）にしない
     if (!locked) {
       if (Math.abs(x) < 10 && Math.abs(y) < 10) return;
-      if (x <= 0 || Math.abs(y) > x * 0.8) { start = null; return; } // 縦のスクロールや左向きは、そのまま
+      if (!down && (x <= 0 || Math.abs(y) > x * 0.8)) { start = null; return; } // 縦のスクロールや左向きは、そのまま
       locked = true;
       layer.classList.add('moving');
     }
     if (e.cancelable) e.preventDefault();
     dx = Math.max(0, x);
-    samples.push({ x: e.touches[0].clientX, t: e.timeStamp });
+    dy = Math.max(0, y);
+    samples.push({ x: e.touches[0].clientX, y: e.touches[0].clientY, t: e.timeStamp });
     if (samples.length > 5) samples.shift();
+    if (zoom) {
+      layer.style.transformOrigin = '0 0';
+      layer.style.borderRadius = '40px';
+      layer.style.transform = dragTransform(start.x, start.y, x, y);
+      return;
+    }
     layer.style.transform = `translateX(${dx}px)`;
     const under = getUnder();
     if (under) under.style.transform = shift(dx, layer.clientWidth);
@@ -100,6 +122,15 @@ export function bindSwipeBack(layer, { getUnder, onBack }) {
   layer.addEventListener('touchend', (e) => {
     if (!start || !locked) { start = null; return; }
     const first = samples[0], last = samples[samples.length - 1];
+    if (zoom) {
+      const dist = Math.hypot(dx, dy);
+      const speed = (Math.hypot(Math.max(0, last.x - start.x), Math.max(0, last.y - start.y))
+        - Math.hypot(Math.max(0, first.x - start.x), Math.max(0, first.y - start.y))) / Math.max(1, last.t - first.t);
+      const held = e.timeStamp - last.t > 100;
+      if (!(dist > 120 || (!held && dist > 30 && speed > 0.45)) || (!held && speed < -0.2)) return cancel();
+      start = null; locked = false; dx = 0; dy = 0;
+      return onBack(0); // いまの形（transform）は残し、そこから写真へ縮める
+    }
     const v = (last.x - first.x) / Math.max(1, last.t - first.t); // px/ms
     const idle = e.timeStamp - last.t > 100; // 指を止めてから離した
     const go = idle ? dx > layer.clientWidth * 0.4 : v < -0.2 ? false : dx > layer.clientWidth * 0.33 || (dx > 40 && v > 0.4);

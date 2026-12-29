@@ -16,7 +16,7 @@ import { favButton } from '../favorites.js';
 import { mountDetails } from '../details.js';
 import { recordView } from '../history.js';
 import { releaseSpan, releaseLabel } from '../release.js';
-import { openSheet, afterClose, miniPlayer, expandMini, closeMini } from './sheet.js';
+import { openSheet, closeSheet, afterClose, miniPlayer, expandMini, closeMini } from './sheet.js';
 import { showHome } from './home.js';
 import { gotoActor } from './actors.js';
 import { mountCast } from './cast.js';
@@ -103,7 +103,8 @@ function bindSideSwipe(el) {
   };
   el.addEventListener('touchstart', (e) => {
     reset(false);
-    if (e.touches.length === 1 && !e.target.closest(NO_SWIPE)) start = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() };
+    // 左端（24px）から右へ払うのは「閉じる」に使う（ui/sheet.js）
+    if (e.touches.length === 1 && e.touches[0].clientX >= 24 && !e.target.closest(NO_SWIPE)) start = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() };
   }, { passive: true });
   el.addEventListener('touchmove', (e) => {
     if (!start) return;
@@ -165,7 +166,7 @@ export function openDetail(video, opts = {}) {
   const el = document.createElement('div');
   el.className = 'detail' + (opts.slide ? (opts.slide > 0 ? ' from-right' : ' from-left') : '');
   el.innerHTML = `
-    ${back.length || opts.fromRelated ? '<button class="back-btn detail-back" type="button" data-act="back">‹ 戻る</button>' : ''}
+    <div class="detail-top"><button class="detail-close" type="button" data-act="${back.length || opts.fromRelated ? 'back' : 'close'}" aria-label="${back.length || opts.fromRelated ? '前の動画へ戻る' : '閉じる'}">‹</button></div>
     <div class="hero" data-role="hero">${video.thumb
       ? `<img src="${esc(video.thumb)}" referrerpolicy="no-referrer" alt="">`
       : `<div class="ph">${esc(video.studio || video.title.slice(0, 16))}</div>`}</div>
@@ -250,6 +251,7 @@ export function openDetail(video, opts = {}) {
       return openDetail(next, { fromRelated: true });
     }
     if (e.target.closest('[data-act="back"]')) return goBack();
+    if (e.target.closest('[data-act="close"]')) return closeSheet();
   });
 
   bindSideSwipe(el);

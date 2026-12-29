@@ -322,6 +322,22 @@ export async function runSelftest() {
     }
   });
 
+  await check('詳細: サムネイルから広がり、‹ で閉じるとカードへ戻って何も残らない', async () => {
+    await tab('home');
+    window.scrollTo(0, 0);
+    await wait(300);
+    $('#home-grid .card').click();
+    await wait(600);
+    assert($('#sheet .detail-close'), '閉じるボタンがない');
+    $('#sheet .detail-close').click();
+    await wait(800);
+    assert(!isSheetOpen(), 'シートが開いたまま');
+    assert(!miniPlayer(), '再生していないのに小さいプレーヤーが残っている');
+    assert(!document.querySelector('.sheet.closing'), '閉じる途中の画面が残っている');
+    assert(!$('#home-grid .card .thumb').style.visibility, 'サムネイルが隠れたまま');
+    await tab('actors'); // 次のテストは出演者タブから
+  });
+
   await check('出演者: ♥ でお気に入りに付け外しでき、詳細ページを開ける', async () => {
     await until(() => $('#actors-list .ag-card'), 3000);
     const card = $('#actors-list .ag-card');
@@ -341,8 +357,9 @@ export async function runSelftest() {
     assert(doc.scrollWidth <= doc.clientWidth, `横にはみ出している（${doc.scrollWidth}px）`);
     assert($('#view-actor-body h1').textContent === getActor(id).display, '名前が違う');
     $('#actor-back').click();
-    await wait(600);
+    await wait(700);
     assert(visible('#view-actors') && !visible('#view-actor'), '戻れない');
+    assert(!$('#view-actor').getAnimations().length && !$('#view-actor').getAttribute('style'), '層に動きの跡が残っている');
     assert(Math.abs(window.scrollY - y) < 4, `戻ると位置がずれる（${y} → ${window.scrollY}）`);
   });
 

@@ -6,9 +6,19 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.36.0';
+export const VERSION = '1.37.0';
 
 export const CHANGELOG = [
+  {
+    version: '1.37.0',
+    date: '2026-12-30',
+    items: [
+      '一覧のサムネイルを押すと、その画像が広がって詳細になります。閉じると元のサムネイルへ戻ります',
+      '詳細は下に引くか、左端から右に払うと、指に付いて小さくなりながら閉じます。左上の ‹ でも閉じられます',
+      '出演者も、写真が広がってページになり、引くと写真へ戻ります',
+      '再生していない動画の詳細を閉じたときは、下の小さいプレーヤーを残さないようにしました（再生中は今までどおり残ります）',
+    ],
+  },
   {
     version: '1.36.0',
     date: '2026-12-30',

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 import { join, dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { spawnSync } from 'node:child_process';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const walk = (dir) => readdirSync(join(root, dir)).flatMap((f) => {
@@ -11,6 +12,13 @@ const walk = (dir) => readdirSync(join(root, dir)).flatMap((f) => {
   return statSync(join(root, p)).isDirectory() ? walk(p) : [p];
 });
 const appFiles = [...walk('js'), ...walk('css')];
+
+test('すべての JS が構文として読める', () => {
+  for (const f of [...walk('js').filter((x) => x.endsWith('.js')), 'sw.js']) {
+    const r = spawnSync(process.execPath, ['--input-type=module', '--check'], { input: readFileSync(join(root, f)), encoding: 'utf8' });
+    assert.equal(r.status, 0, `${f} に構文エラーがあります\n${r.stderr}`);
+  }
+});
 
 test('import 先のファイルがすべて存在する', () => {
   for (const f of walk('js')) {

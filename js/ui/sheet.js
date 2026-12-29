@@ -8,6 +8,7 @@
 
 import { $ } from '../util.js';
 import { emit } from '../data.js';
+import { canZoom, takeSource, visibleRect, zoomIn, zoomOut, dragTransform, CLOSE_MS } from './zoom.js';
 
 const sheet = () => $('#sheet');
 let onClose = null;
@@ -28,8 +29,61 @@ export function openSheet(content, { onClose: cb, tall = false } = {}) {
   if (typeof content === 'string') el.insertAdjacentHTML('beforeend', content);
   else el.appendChild(content);
   el.scrollTop = 0;
-  show(el);
+  const source = takeSource();
+  if (tall && !isSheetOpen() && source && canZoom(el)) grow(el, source);
+  else show(el);
   return el;
+}
+
+// 押したサムネイルから、詳細の画像が重なるように全画面へ広げる
+function grow(el, source) {
+  const thumb = source.querySelector('.thumb');
+  if (!thumb) return show(el);
+  const from = thumb.getBoundingClientRect();
+  el.style.transition = 'none';
+  show(el);
+  thumb.style.visibility = 'hidden';
+  zoomIn(el, from, el.querySelector('.hero')).then(() => {
+    thumb.style.visibility = '';
+    el.style.transition = '';
+  });
+}
+
+const isPlaying = (el) => !!el.querySelector('.hero iframe, .hero video');
+
+// 再生していない詳細は、一覧の元のサムネイルへ縮めて閉じる（見えていなければ下へ落とす）。
+// 次の詳細がすぐ開けるように、閉じる要素は切り離して、新しい #sheet を用意する
+function shrink(el) {
+  const fresh = freshSheet(el);
+  const key = el.dataset.key;
+  el.removeAttribute('id');
+  el.classList.add('closing');
+  const sel = key ? `.card[data-key="${CSS.escape(key)}"], .rel[data-related="${CSS.escape(key)}"]` : '';
+  const layer = document.querySelector('#view-actor:not(.hidden)');
+  const target = sel && el.scrollTop < 200 ? visibleRect(sel, layer || document.querySelector('.tab-page:not(.hidden)') || document) : null;
+  let done;
+  if (target && canZoom(el)) {
+    el.style.transition = 'none';
+    el.scrollTop = 0;
+    target.el.style.visibility = 'hidden';
+    done = zoomOut(el, target.rect, el.querySelector('.hero')).then(() => { target.el.style.visibility = ''; });
+  } else {
+    el.style.transition = '';
+    el.classList.remove('open');
+    el.style.transform = '';
+    done = new Promise((r) => setTimeout(r, CLOSE_MS));
+  }
+  done.then(() => el.remove());
+  return fresh;
+}
+
+function freshSheet(el) {
+  const fresh = document.createElement('div');
+  fresh.className = 'sheet';
+  fresh.id = 'sheet';
+  el.before(fresh);
+  bindSheetGestures(fresh);
+  return fresh;
 }
 
 function show(el) {
@@ -50,12 +104,14 @@ export function hide() {
   closing = false;
   // 画面の切り替え（ディープリンクなど）でシートを履歴を戻さずに閉じたとき、残ったシートの印を外す（次のシートの戻る操作が空振りしないように）
   if (history.state && history.state.sheet) history.replaceState({ ...history.state, sheet: false }, '');
-  el.classList.remove('open');
-  el.style.transform = '';
   $('#backdrop').classList.remove('open');
   document.body.style.overflow = '';
   if (onClose) { onClose(); onClose = null; }
   emit('sheetclose');
+  if (isDetail(el) && !isPlaying(el)) return shrink(el);
+  el.classList.remove('open');
+  el.style.transform = '';
+  el.style.borderRadius = '';
   if (isDetail(el)) return minimize(el);
   // 閉じるアニメーションの後に中身を消す
   setTimeout(() => { if (!el.classList.contains('open') && !el.classList.contains('mini')) el.innerHTML = ''; }, 300);
@@ -80,11 +136,7 @@ function minimize(el) {
   if (mini) closeMini();
   mini = el;
   // 以降のシート（絞り込み・別の動画の詳細）は新しい #sheet で開く
-  const fresh = document.createElement('div');
-  fresh.className = 'sheet';
-  fresh.id = 'sheet';
-  el.before(fresh);
-  bindSheetGestures(fresh);
+  freshSheet(el);
 
   el.id = 'mini';
   el.classList.add('mini');
@@ -156,53 +208,63 @@ function bindMiniGestures() {
   addEventListener('resize', placeMini);
 }
 
-// 下スワイプで閉じる（指に合わせてシートを下げ、背景も明るくする。引いた量か、払う速さで閉じる）
-// 上のつまみ（grabber）の辺りは、中をスクロールしていても引いて閉じられる
+// 引いて閉じる。詳細（再生していないもの）は縮みながら指に付いてくる（下へ引くか、左端から右へ払う）。
+// 絞り込みなどのシートと再生中の詳細は、下へ下がる。引いた量か、払う速さで閉じる。
+// 上のつまみの辺りは、中をスクロールしていても引いて閉じられる
+const EDGE = 24;
+
 function bindSheetGestures(el) {
-  let startY = null, startX = 0, decided = false, dy = 0, samples = [];
+  let start = null, mode = '', dist = 0, samples = [];
   const backdrop = $('#backdrop');
   const release = () => { el.style.transition = ''; backdrop.style.transition = ''; backdrop.style.opacity = ''; };
+  const zooms = () => el.classList.contains('tall') && isDetail(el) && !isPlaying(el) && canZoom(el);
+  const back = () => { release(); el.style.transform = ''; el.style.borderRadius = ''; };
   el.addEventListener('touchstart', (e) => {
+    start = null; mode = ''; dist = 0;
+    if (e.touches.length !== 1) return;
     const t = e.touches[0];
-    const grab = t.clientY - el.getBoundingClientRect().top < 36;
-    startY = (grab || el.scrollTop <= 0) && !e.target.closest('.related, .tags, .cast-row, .perf-row, .dt-carousel, input, select') ? t.clientY : null;
-    dy = 0;
-    startX = t.clientX;
-    decided = false;
-    samples = [{ y: t.clientY, t: e.timeStamp }];
-    el.dataset.grab = grab ? '1' : '';
+    const grab = t.clientY - el.getBoundingClientRect().top < 36 && !el.classList.contains('tall');
+    const edge = t.clientX < EDGE && zooms();
+    const top = (grab || el.scrollTop <= 0) && !e.target.closest('.related, .tags, .cast-row, .perf-row, .dt-carousel, input, select');
+    if (!edge && !top) return;
+    start = { x: t.clientX, y: t.clientY, edge, top, grab };
+    samples = [{ d: 0, t: e.timeStamp }];
   }, { passive: true });
   el.addEventListener('touchmove', (e) => {
-    if (startY == null || !el.classList.contains('open')) return;
-    const y = e.touches[0].clientY;
-    dy = y - startY;
-    if (!decided) {
-      // 動き始めの向きで決める。横向きなら、前後の動画へのスワイプや横スクロールに任せる
-      const dx = e.touches[0].clientX - startX;
-      if (Math.hypot(dx, dy) > 8) {
-        if (Math.abs(dx) > Math.abs(dy)) { startY = null; dy = 0; return; }
-        decided = true;
-      }
+    if (!start || !el.classList.contains('open')) return;
+    const x = e.touches[0].clientX - start.x, y = e.touches[0].clientY - start.y;
+    if (!mode) {
+      // 動き始めの向きで決める。左端以外の横向きは、前後の動画へのスワイプや横スクロールに任せる
+      if (Math.hypot(x, y) <= 8) { if (start.top && y > Math.abs(x) && e.cancelable) e.preventDefault(); return; }
+      if (start.edge && x > Math.abs(y)) mode = 'edge';
+      else if (start.top && y > Math.abs(x)) mode = 'down';
+      else { start = null; return; }
     }
-    if (dy <= 0 || (el.scrollTop > 0 && !el.dataset.grab)) { dy = 0; el.style.transform = ''; release(); return; }
+    if (mode === 'down' && el.scrollTop > 0 && !start.grab) { back(); dist = 0; return; }
     if (e.cancelable) e.preventDefault(); // 引いている間は、中身をゴムのようにスクロールさせない
-    samples.push({ y, t: e.timeStamp });
+    dist = Math.max(0, mode === 'edge' ? x : y);
+    samples.push({ d: dist, t: e.timeStamp });
     if (samples.length > 5) samples.shift();
     el.style.transition = 'none';
-    el.style.transform = `translateY(${dy}px)`;
     backdrop.style.transition = 'none';
-    backdrop.style.opacity = String(Math.max(0, 1 - dy / el.offsetHeight));
+    if (zooms()) {
+      el.style.transform = dragTransform(start.x, start.y - el.offsetTop, mode === 'edge' ? dist : x, mode === 'edge' ? y : dist);
+      el.style.borderRadius = '40px';
+    } else el.style.transform = `translateY(${dist}px)`;
+    backdrop.style.opacity = String(Math.max(0, 1 - dist / (el.offsetHeight * 0.7)));
   }, { passive: false });
   const end = (e) => {
-    if (startY == null) return;
-    startY = null;
+    if (!start) return;
+    start = null;
+    if (!mode) return;
+    mode = '';
     const first = samples[0], last = samples[samples.length - 1];
-    const v = e.timeStamp - last.t > 100 ? 0 : (last.y - first.y) / Math.max(1, last.t - first.t); // px/ms
-    const close = e.type === 'touchend' && dy > 0 && v > -0.2 && (dy > 120 || (dy > 30 && v > 0.45));
-    release();
-    if (close) closeSheet();
-    else el.style.transform = '';
-    dy = 0;
+    const v = e.timeStamp - last.t > 100 ? 0 : (last.d - first.d) / Math.max(1, last.t - first.t); // px/ms
+    const close = e.type === 'touchend' && dist > 0 && v > -0.2 && (dist > 120 || (dist > 30 && v > 0.45));
+    dist = 0;
+    if (!close) return back();
+    release(); // 縮んだ位置はそのままにして、閉じる処理（hide）がそこから動かす
+    closeSheet();
   };
   el.addEventListener('touchend', end);
   el.addEventListener('touchcancel', end);

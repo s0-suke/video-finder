@@ -19,7 +19,8 @@ import { bindSearch, cardHTML } from './feed.js';
 import { toggleFav } from '../favorites.js';
 import { showHome } from './home.js';
 import { activeRegion, syncRegionToggles } from './region.js';
-import { bindSwipeBack, slideOut, settle } from './nav.js';
+import { bindSwipeBack, slideIn, slideOut, settle } from './nav.js';
+import { takeSource, visibleRect, canZoom, zoomIn, zoomOut } from './zoom.js';
 
 const PAGE = 40;
 const initial = (a) => (a.display || '?').replace(/[^\p{L}\p{N}]/gu, '').slice(0, 1) || '?';
@@ -29,6 +30,8 @@ export let actorFrom = '#actors';
 let trail = []; // 戻り先 [{ hash, reopen, snap, top }]。reopen は、動画の詳細から来たときにその詳細を開き直す。snap / top は前の出演者のページの写しと位置
 let restoreTop = 0; // 戻って描き直すときのスクロール位置
 let pushed = false; // 次の描画は、先へ進んだもの（右から入ってくる動きをつける）
+let zoomSource = null; // 一覧の写真を押して開くときの、その写真の位置と画像
+let zoomedId = null; // 写真から広がって開いたページの出演者（戻るときは、その写真へ縮める）
 
 /** 直前の移動が、出演者のページへ進むものだったか（一度読むと消える） */
 export const takePush = () => { const p = pushed; pushed = false; return p; };
@@ -62,6 +65,15 @@ export function underActor() {
   return (prev && prev.snap) || document.querySelector('.tab-page:not(.hidden)');
 }
 
+/** 出演者のページを、重ねた層に入れる。一覧の写真を押したときはその写真から広がり、ほかは右から入る */
+export function enterActor() {
+  const source = zoomSource;
+  zoomSource = null;
+  zoomedId = source ? source.id : null;
+  if (source && canZoom(layer())) return zoomIn(layer(), source.rect, null, source.img);
+  return slideIn(layer(), underActor());
+}
+
 /** 出演者のページへ移る（タブの切り替えと同じく、履歴に積まない） */
 export function gotoActor(id, reopen) {
   const from = location.hash || '#actors';
@@ -71,6 +83,9 @@ export function gotoActor(id, reopen) {
   trail.push({ hash: from, reopen, snap, top });
   restoreTop = 0;
   pushed = true;
+  const card = takeSource();
+  const photo = card && card.matches('.ag-card') && +card.dataset.actor === id ? card.querySelector('.ag-photo') : null;
+  zoomSource = photo ? { id, rect: photo.getBoundingClientRect(), img: photo.querySelector('img') } : null;
   history.replaceState(history.state, '', `${location.pathname}${location.search}#actor/${id}`);
   dispatchEvent(new HashChangeEvent('hashchange'));
 }
@@ -437,16 +452,24 @@ export function initActorPage({ onBack }) {
     leaving = true;
     const under = underActor();
     const hash = location.hash;
-    await slideOut(layer(), under, from);
-    if (location.hash !== hash) { leaving = false; return; } // 出ていくあいだにタブが押された
+    const card = zoomedId === actorIdFromHash() && canZoom(layer()) ? visibleRect(`.ag-card[data-actor="${zoomedId}"]`, under) : null;
+    if (card) {
+      await zoomOut(layer(), card.rect, null, card.el.querySelector('img'));
+      layer().style.transform = 'translateX(100%)'; // 出し終えた印（route がもう一度出し入れしない）
+    }
+    else await slideOut(layer(), under, from);
+    zoomedId = null;
+    const done = () => layer().getAnimations().forEach((x) => x.cancel()); // 縮んだまま止めていた動きを解く
+    if (location.hash !== hash) { done(); settle(layer(), under); leaving = false; return; } // 出ていくあいだにタブが押された
     const prev = trail[trail.length - 1];
     restoreTop = prev ? prev.top : 0;
     onBack(); // ここで route が前のページを出す
+    done();
     prev?.snap?.remove();
     settle(layer(), under);
     leaving = false;
   };
   $('#actor-back').onclick = () => leave();
-  bindSwipeBack(layer(), { getUnder: underActor, onBack: leave });
+  bindSwipeBack(layer(), { getUnder: underActor, onBack: leave, zoomed: () => zoomedId !== null && zoomedId === actorIdFromHash() });
   on('favactors', () => syncHearts(root));
 }

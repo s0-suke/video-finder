@@ -22,10 +22,11 @@ import { initRegion } from './ui/region.js';
 import { openHome, filters } from './ui/home.js';
 import { openHistory } from './ui/history-view.js';
 import { openFavs, favSegment } from './ui/favs.js';
-import { openActors, renderActorPage, initActorPage, actorIdFromHash, actorBack, actorFrom, underActor, dropSnapshots, takePush } from './ui/actors.js';
-import { slideIn, slideOut, settle } from './ui/nav.js';
+import { openActors, renderActorPage, initActorPage, actorIdFromHash, actorBack, actorFrom, dropSnapshots, takePush, enterActor } from './ui/actors.js';
+import { slideOut, settle } from './ui/nav.js';
 import { showSnapshot } from './ui/snapshot.js';
 import { initPeek } from './ui/peek.js';
+import { initZoom } from './ui/zoom.js';
 
 // 開いているページだけを表示する。ページは URL のハッシュで決まる（ui/tabbar.js の pageOf）
 const PAGES = { home: '#view-home', actors: '#view-actors', history: '#view-history', favs: '#view-favs', actor: '#view-actor', settings: '#view-settings' };
@@ -64,7 +65,7 @@ function route() {
     const push = takePush();
     layer.classList.remove('hidden');
     renderActorPage(actorIdFromHash());
-    if (push && from) slideIn(layer, underActor());
+    if (push && from) enterActor();
     return;
   }
   // 同じタブの下へ戻るときは、そのまま見せる（位置も変えない）。別のタブへ移るときは切り替える
@@ -134,6 +135,7 @@ async function boot() {
   version.init();
   initSheet();
   initPeek();
+  initZoom();
   initSettings();
   initTabbar();
   initRegion();
