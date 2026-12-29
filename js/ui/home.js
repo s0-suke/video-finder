@@ -123,7 +123,15 @@ const emptyText = () => {
   if (!state.posts.size) return crawl.running ? '収集中です。少し待つと表示されます…' : 'まだデータがありません。設定から収集してください';
   if (filters.view === 'fav' && !favStudioKeys().length) return 'お気に入りのスタジオがありません。「スタジオ一覧…」の ☆ で追加できます';
   if (filters.q || filters.studio || filters.site || filters.view !== 'all' || !filters.hideNoThumb) {
-    return '該当する動画がありません<div class="btn-row" style="justify-content:center"><button class="btn" data-clear="all">すべての条件を外す</button></div>';
+    // 検索は選んでいる区分（国内 / 海外）の中だけ。もう一方にあれば、そちらへ移れるようにする
+    const other = filters.region === 'overseas' ? 'japan' : 'overseas';
+    let found = 0;
+    if (filters.q && hasOverseas()) {
+      const match = videoMatcher(filters.q);
+      for (const v of state.videos) if (regionOf(v) === other && (!filters.hideNoThumb || v.thumb) && match(v)) found++;
+    }
+    const jump = found ? `<button class="btn primary" data-other="${other}">${other === 'overseas' ? '海外' : '国内'}の ${found.toLocaleString()} 件を見る</button>` : '';
+    return `該当する動画がありません<div class="btn-row" style="justify-content:center">${jump}<button class="btn" data-clear="all">すべての条件を外す</button></div>`;
   }
   if (crawl.running && backfillProgress() !== null) return '収集中です。少し待つと表示されます…';
   return '該当する動画がありません';
@@ -138,8 +146,8 @@ function render({ keepScroll = false } = {}) {
   $('#home-grid').classList.remove('stale');
   feed.setList(list);
   renderMeta(list.length);
-  saveSnapshot($('#home-grid'), $('#home-meta'), filters.q);
   renderChips();
+  saveSnapshot($('#home-grid'), $('#home-meta'), filters.q);
   if (keepScroll) window.scrollTo(0, y); else window.scrollTo(0, 0);
 }
 
@@ -242,7 +250,8 @@ function clearCondition(id) {
 
 function init() {
   feed = createFeed({ grid: $('#home-grid'), sentinel: $('#home-sentinel'), stateEl: $('#home-state'), empty: emptyText, dateBy: () => filters.dateBy });
-  $('#q').value = filters.q;
+  // 起動中に打ち始めた文字は消さずに、そのまま絞り込みに使う
+  if ($('#q').value) filters.q = $('#q').value.trim(); else $('#q').value = filters.q;
   search = bindSearch($('#q'), $('#q-clear'), (q) => {
     trail.length = 0;
     filters.q = q;
@@ -268,6 +277,8 @@ function init() {
   $('#filter-btn').onclick = () => openFilters(filters, (v) => { if (v.sort === 'random') shuffleSeed = String(Math.random()); Object.assign(filters, v); commit(); });
   const onClick = (e) => {
     if (e.target.closest('[data-back]')) return goBack();
+    const other = e.target.closest('[data-other]');
+    if (other) return setRegion(other.dataset.other);
     const c = e.target.closest('[data-clear]');
     if (c) return clearCondition(c.dataset.clear);
     const v = e.target.closest('[data-view]');

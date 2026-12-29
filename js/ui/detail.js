@@ -266,6 +266,7 @@ export function openDetail(video, opts = {}) {
     recordView(video);
     track('play', usageContext());
     main.textContent = '↻ 読み込み直す';
+    main.classList.remove('primary'); // 再生を始めたあとは脇役にする（失敗したように見えないように）
     main.dataset.embed = url; // 今見ているプレイヤーを読み込み直す
   };
 

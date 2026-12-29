@@ -385,7 +385,10 @@ body.has-mini .actor-layer { padding-bottom: calc(var(--dock-h) + var(--safe-bot
 .ap-tags .dt-chip small { color: var(--muted); }
 .ap-stats { gap: 16px; font-size: 14px; }
 .ap-stats small { color: var(--muted); font-size: 12px; }
-.list-nav { padding: 0 4px; }
+.list-nav { padding: 0 4px; position: relative; }
+/* 名前の見出しが上へ隠れたら、ヘッダーの中央に出す */
+.nav-title { position: absolute; left: 76px; right: 76px; top: 0; line-height: 44px; text-align: center; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0; transition: opacity .2s; pointer-events: none; }
+.nav-title.show { opacity: 1; }
 .back-btn { min-height: 44px; padding: 0 12px; background: none; border: 0; color: var(--accent); font-size: 16px; }
 #actors-note { padding: 12px; }
 
@@ -491,6 +494,11 @@ button { touch-action: manipulation; }
 .detail-top { position: sticky; top: 0; z-index: 6; display: flex; align-items: center; height: 52px; flex: none; margin: 0 -16px; padding: 0 12px; background: var(--surface); box-shadow: 0 calc(-1 * var(--safe-top)) 0 var(--surface); }
 .detail-close { width: 36px; height: 36px; flex: none; border: 0; border-radius: 50%; background: var(--surface-2); color: var(--text); font-size: 26px; line-height: 1; padding: 0 2px 4px 0; }
 .detail-close:active { opacity: .6; }
+/* 見た目は変えずに、指で押せる範囲を 44px 近くまで広げる */
+.region-toggle button, .detail-close, .dt-more { position: relative; }
+.region-toggle button::after { content: ''; position: absolute; inset: -7px 0; }
+.detail-close::after, .qfav::after { content: ''; position: absolute; inset: -5px; }
+.dt-more::after { content: ''; position: absolute; inset: -9px -8px; }
 .sheet.mini .detail-top { display: none; }
 
 /* 出演者の写真から広がるときの、写真の写し（zoom.js） */

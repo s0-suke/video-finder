@@ -395,15 +395,27 @@ export function openActors() {
 
 const PER_ROW_GRID = 60;
 
+/** 名前の見出しがヘッダーの下に隠れたら、ヘッダーに名前を出す */
+function syncNavTitle() {
+  const h = $('#view-actor-body h1');
+  const nav = $('#actor-nav-title');
+  const r = h && h.getBoundingClientRect();
+  // 見出しが半分より隠れたら出す
+  nav.classList.toggle('show', !!r && r.top + r.height / 2 < nav.getBoundingClientRect().bottom);
+}
+
 /** #actor/<id> を描く（route から）。取得中は、いまある情報で先に描き、取れたら描き直す */
 export function renderActorPage(id) {
   const root = $('#view-actor-body');
   const a = getActor(id);
   if (!a) {
     root.innerHTML = '<div class="state">出演者が見つかりません</div>';
+    $('#actor-nav-title').textContent = '';
     return;
   }
   const draw = (cur) => {
+    $('#actor-nav-title').textContent = cur.display;
+    queueMicrotask(syncNavTitle); // 描き直したあと（スクロール位置を戻したあと）の位置で決める
     const p = cur.profile || {};
     const age = ageOf(cur);
     const attrs = [cur.height ? `${cur.height}cm` : '', cur.weight ? `${cur.weight}kg` : '', age ? `${age}歳${cur.age ? '' : '（作品名から）'}` : ''].filter(Boolean);
@@ -453,6 +465,7 @@ export function renderActorPage(id) {
 export function initActorPage({ onBack }) {
   const root = $('#view-actor-body');
   bindAvatarFallback(root);
+  $('#view-actor').addEventListener('scroll', syncNavTitle, { passive: true });
   root.addEventListener('click', (e) => {
     const heart = e.target.closest('[data-fav-actor]');
     if (heart) return onHeart(+heart.dataset.favActor);

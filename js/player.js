@@ -173,7 +173,14 @@ function render(container, url, blocked) {
   frame.setAttribute('referrerpolicy', 'no-referrer');
   frame.src = url;
 
-  container.replaceChildren(frame);
+  // プレイヤーが読み込まれるまでは黒い枠になるので、サムネイルと回る輪を重ねておく
+  const poster = (container.querySelector('img') || {}).src || '';
+  const loading = document.createElement('div');
+  loading.className = 'player-loading';
+  if (poster) loading.style.backgroundImage = `url("${poster.replace(/"/g, '%22')}")`;
+  loading.innerHTML = '<span></span>';
+
+  container.replaceChildren(frame, loading);
   container.classList.add('player-on');
   container.classList.toggle('player-open', !blocked);
 
@@ -186,10 +193,11 @@ function render(container, url, blocked) {
   }
   bar.classList.toggle('open', !blocked && !blockerOk);
   bar.classList.toggle('guarded', !blocked && blockerOk);
+  const stateText = blocked ? '再生中・広告ブロック中'
+    : blockerOk ? '端末の広告ブロッカーで保護中'
+    : '最初のタップで広告が開くことがあります。開いたら閉じて戻り、もう一度タップ';
   bar.innerHTML = `
-    <span class="player-state"><span class="player-dot"></span>${blocked ? '再生中・広告ブロック中'
-      : blockerOk ? '端末の広告ブロッカーで保護中'
-      : '最初のタップで広告が開くことがあります。開いたら閉じて戻り、もう一度タップ'}<span class="player-ads" data-role="ads"></span></span>
+    <span class="player-state"><span class="player-dot"></span><span data-role="state">プレイヤーを読み込み中…</span><span class="player-ads" data-role="ads"></span></span>
     <button class="btn player-switch">${blocked ? '広告ブロックなしで再生' : '広告ブロックありに戻す'}</button>`;
   const sw = bar.querySelector('.player-switch');
   sw.onclick = () => {
@@ -203,6 +211,13 @@ function render(container, url, blocked) {
   //  プレイヤーを誤判定しないよう、最初の読み込みから 4 秒以内の 2 回目だけを拒否とみなす）
   if (!blocked) watchAdReturn(frame, bar);
   let loads = 0, firstAt = 0;
+  const ready = () => {
+    loading.remove();
+    const s = bar.querySelector('[data-role="state"]');
+    if (s && frame.isConnected) s.textContent = stateText;
+  };
+  frame.addEventListener('load', ready);
+  setTimeout(ready, 10000); // 読み込みの完了が届かないプレイヤーでも、覆いは外す
   // 拒まれたら提供元を記録し、そのままブロックなしで開き直す
   frame.addEventListener('load', async () => {
     loads += 1;

@@ -12,7 +12,11 @@ export function saveSnapshot(grid, meta, q) {
   const cards = [...grid.querySelectorAll('.card')].slice(0, COUNT);
   if (!cards.length) return clearSnapshot();
   const html = cards.map((c) => c.outerHTML.replace(' loading="lazy" decoding="async"', '')).join('');
-  try { localStorage.setItem(KEY, JSON.stringify({ html, count: meta.querySelector('span')?.textContent || '' })); } catch { /* 保存できなくても動く */ }
+  // 見出し（区分の切り替えとスタジオのチップ）も覚えて、起動後に一覧が下へずれないようにする
+  const chips = document.querySelector('#home-chips').innerHTML;
+  const toggle = document.querySelector('#home-region');
+  const region = toggle.hidden ? '' : toggle.querySelector('button.on')?.dataset.region || '';
+  try { localStorage.setItem(KEY, JSON.stringify({ html, chips, region, count: meta.querySelector('span')?.textContent || '' })); } catch { /* 保存できなくても動く */ }
 }
 
 /** 起動のはじめに呼ぶ。ホームを開くときだけ、前回の先頭を表示する */
@@ -26,6 +30,12 @@ export function showSnapshot() {
   grid.innerHTML = snap.html;
   grid.classList.add('stale');
   rememberTap(grid);
+  if (snap.chips) document.querySelector('#home-chips').innerHTML = snap.chips;
+  if (snap.region) {
+    const toggle = document.querySelector('#home-region');
+    toggle.hidden = false;
+    for (const b of toggle.querySelectorAll('button')) b.classList.toggle('on', b.dataset.region === snap.region);
+  }
   const meta = document.querySelector('#home-meta');
   if (snap.count) { const s = document.createElement('span'); s.textContent = snap.count; meta.replaceChildren(s); }
   view.classList.remove('hidden');

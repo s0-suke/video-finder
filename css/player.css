@@ -6,6 +6,8 @@
 
 /* 動画ファイルを直接再生するときの、読み込み中・失敗の案内 */
 .sheet .hero.player-on { position: relative; }
+.player-loading { position: absolute; inset: 0; pointer-events: none; display: grid; place-items: center; background: #000 center / contain no-repeat; }
+.player-loading span { width: 36px; height: 36px; border-radius: 50%; border: 3px solid rgba(255,255,255,.35); border-top-color: #fff; box-shadow: 0 0 0 200vmax rgba(0,0,0,.4); animation: pending-spin .8s linear infinite; }
 .player-note {
   position: absolute; left: 8px; right: 8px; top: 8px; padding: 6px 10px; border-radius: 8px;
   background: rgba(0,0,0,.7); color: #fff; font-size: 12px; line-height: 1.4; text-align: center; pointer-events: none;
