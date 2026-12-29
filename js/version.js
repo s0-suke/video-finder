@@ -6,9 +6,14 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.37.1';
+export const VERSION = '1.37.2';
 
 export const CHANGELOG = [
+  {
+    version: '1.37.2',
+    date: '2026-12-30',
+    items: ['「はじめての取得中」の表示を小さくしました。取得中で一覧がまだ空のときは、そのことを表示します'],
+  },
   {
     version: '1.37.1',
     date: '2026-12-30',

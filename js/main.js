@@ -150,7 +150,7 @@ async function boot() {
     const p = crawl.running ? backfillProgress() : null;
     $('#banner').classList.toggle('hidden', p == null);
     if (p != null) {
-      $('#banner').innerHTML = `<b>はじめての取得中… ${Math.floor(p * 100)}%</b><br>アプリを開いたままにしておくと早く終わります。閉じても次に開いたとき続きから再開します。<div class="bar"><span style="width:${(p * 100).toFixed(1)}%"></span></div>`;
+      $('#banner').innerHTML = `<b>はじめての取得中… ${Math.floor(p * 100)}%</b> 開いたままにすると早く終わります<div class="bar"><span style="width:${(p * 100).toFixed(1)}%"></span></div>`;
     }
   });
 

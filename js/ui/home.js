@@ -7,7 +7,7 @@
 
 import { $, esc, toast, debounce, haptic } from '../util.js';
 import { state, on, isNew, regionOf, hasOverseas } from '../data.js';
-import { crawl, collect } from '../crawler.js';
+import { crawl, collect, backfillProgress } from '../crawler.js';
 import { descendantKeys } from '../studios.js';
 import { favStudioKeys, isFavStudio, toggleFavStudio } from '../studio-favs.js';
 import { track, trackView } from '../analytics.js';
@@ -122,6 +122,7 @@ const emptyText = () => {
   if (filters.q || filters.studio || filters.site || filters.view !== 'all' || !filters.hideNoThumb) {
     return '該当する動画がありません<div class="btn-row" style="justify-content:center"><button class="btn" data-clear="all">すべての条件を外す</button></div>';
   }
+  if (crawl.running && backfillProgress() !== null) return '収集中です。少し待つと表示されます…';
   return '該当する動画がありません';
 };
 
