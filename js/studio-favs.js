@@ -4,6 +4,7 @@
 // 付け外しは、スタジオ一覧のシート（ui/filters.js）とホームの条件の行から。変わったら 'favstudios' を送る。
 
 import { emit } from './data.js';
+import { haptic } from './util.js';
 import { normalizeNameMap, mergeNameMaps } from './backup-core.js';
 
 const KEY = 'vfFavStudios';
@@ -19,6 +20,7 @@ export function toggleFavStudio(key, name = key) {
   const on = !(key in favs);
   if (on) favs[key] = name; else delete favs[key];
   try { localStorage.setItem(KEY, JSON.stringify(favs)); } catch { /* 保存できなくても、このあいだは効かない */ }
+  haptic();
   emit('favstudios', key);
   return on;
 }

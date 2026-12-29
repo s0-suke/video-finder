@@ -14,7 +14,7 @@ import { wpGet } from './wp.js';
 import { state, emit, on, regionOf } from './data.js';
 import { nameMatcher, nameIndex, overseasNames, normName as matchName } from './actor-match-core.js';
 import { normalizeCode, releaseCode, releaseTitleKey } from './matching.js';
-import { decodeEntities, sleep } from './util.js';
+import { decodeEntities, sleep, haptic } from './util.js';
 import { parseActorName, ageFromTitles, countTags, actorHay } from './actors-core.js';
 import { normalizeNameMap, mergeNameMaps } from './backup-core.js';
 
@@ -437,6 +437,7 @@ export function toggleFavActor(id) {
   const on = !(key in favs);
   if (on) favs[key] = a ? a.display : key; else delete favs[key];
   try { localStorage.setItem(FAV_KEY, JSON.stringify(favs)); } catch { /* 保存できなくても、このあいだは効かない（案内は呼び出し側） */ }
+  haptic();
   emit('favactors', +id);
   return on;
 }

@@ -17,7 +17,7 @@
 
 import * as db from './db.js';
 import { state, on, emit, relocate, sourceKeys } from './data.js';
-import { toast, esc } from './util.js';
+import { toast, esc, haptic } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 import { historyRows, importHistory } from './history.js';
 import { favActorsMap, importFavActors } from './actors.js';
@@ -82,6 +82,7 @@ export async function toggleFav(video) {
   const before = rows.get(key);
   // 連打されても状態がずれないよう、メモリを先に変えてから保存する
   if (before) rows.delete(key); else rows.set(key, toRow(video));
+  haptic();
   emit('favs');
   try {
     if (before) await db.del(STORE, key); else await db.put(STORE, rows.get(key));

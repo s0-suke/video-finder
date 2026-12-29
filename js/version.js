@@ -6,9 +6,14 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.45.1';
+export const VERSION = '1.45.2';
 
 export const CHANGELOG = [
+  {
+    version: '1.45.2',
+    date: '2026-12-30',
+    items: ['お気に入りに追加・解除したときに、軽い手応えが返るようにしました（アプリ版）'],
+  },
   {
     version: '1.45.1',
     date: '2026-12-30',
