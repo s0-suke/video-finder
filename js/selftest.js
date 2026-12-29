@@ -263,7 +263,7 @@ export async function runSelftest() {
     const before = $('#new-badge').classList.contains('on');
     await tab('home');
     window.scrollTo(0, 0);
-    await wait(300);
+    await wait(1600);
     assert(!$('#new-badge').classList.contains('on'), '先頭を見てもバッジが残る');
     if (kept) localStorage.setItem('vfHomeSeen', kept);
     const s = state.sites.find((x) => x.enabled);

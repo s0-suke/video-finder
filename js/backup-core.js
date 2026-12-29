@@ -29,6 +29,9 @@ export function mergeNameMaps(current, incoming) {
 }
 
 /** 履歴の 1 行を検査して、保存できる形にそろえる。使えなければ null */
+// 続きから再生する位置（秒）と全体の長さ。ないときは足さない
+const position = (x) => (Number(x.dur) > 0 && Number(x.pos) >= 0 ? { pos: Number(x.pos), dur: Number(x.dur) } : {});
+
 export function normalizeHistoryRow(x) {
   if (!x || typeof x !== 'object' || typeof x.key !== 'string' || !x.key) return null;
   const at = Number(x.at);
@@ -38,6 +41,7 @@ export function normalizeHistoryRow(x) {
     at,
     title: str(x.title), thumb: str(x.thumb), code: str(x.code),
     posts: Array.isArray(x.posts) ? x.posts.filter((k) => typeof k === 'string').slice(0, 50) : [],
+    ...position(x),
   };
 }
 
@@ -51,7 +55,7 @@ export function mergeHistory(current, incoming, max = 300) {
     if (!r) continue;
     const cur = byKey.get(r.key);
     if (!cur) { byKey.set(r.key, r); changed.push(r); added++; }
-    else if (r.at > cur.at) { byKey.set(r.key, { ...cur, at: r.at }); changed.push(byKey.get(r.key)); }
+    else if (r.at > cur.at) { byKey.set(r.key, { ...cur, at: r.at, ...position(r) }); changed.push(byKey.get(r.key)); }
   }
   // 上限を超えたぶん（古い順）は入れない
   const keep = new Set([...byKey.values()].sort((a, b) => b.at - a.at).slice(0, max).map((r) => r.key));

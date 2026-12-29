@@ -306,7 +306,7 @@ export async function collect({ siteId, full = false } = {}) {
     const targets = state.sites.filter((s) => (siteId ? s.id === siteId : s.enabled));
     await Promise.all(targets.map((s) => crawlSite(s, { full })));
     // どのサイトも取得できなかったときは「収集した」ことにしない（通信が戻ったら、間隔を待たずに取り直す）
-    if (targets.length && targets.every((s) => s.error)) lastFail = Date.now();
+    if (targets.length && targets.every((s) => s.error)) { if (!siteId) lastFail = Date.now(); }
     else await db.kvSet('lastCollect', Date.now());
   } finally {
     clearTimeout(rebuildTimer); rebuildTimer = null;
@@ -387,6 +387,7 @@ export async function repairCodes() {
 // （エラーになったサイトは 5 分おいてから）。それ以外は前回から一定時間経っていれば新着を取りに行く
 const RETRY_MS = 5 * 60 * 1000;
 let lastFail = 0; // 全サイトが失敗した時刻。続けて取りに行かないように
+globalThis.addEventListener?.('online', () => { lastFail = 0; }); // 通信が戻ったら待たない
 export async function maybeAutoCollect() {
   if (crawl.running || !navigator.onLine || Date.now() - lastFail < RETRY_MS) return;
   const unfinished = !DEV && state.sites.some((s) => s.enabled && !s.backfillDone &&

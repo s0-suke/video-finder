@@ -6,9 +6,17 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.50.0';
+export const VERSION = '1.50.1';
 
 export const CHANGELOG = [
+  {
+    version: '1.50.1',
+    date: '2026-12-30',
+    items: [
+      'ホームの新着の数が、新着を見る前に消えることがあったのを直しました',
+      'バックアップを読み込んでも、続きから再生する位置が残るようにしました',
+    ],
+  },
   {
     version: '1.50.0',
     date: '2026-12-30',

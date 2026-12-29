@@ -8,6 +8,7 @@ import { $, $$, debounce } from '../util.js';
 import { state, on, isNew } from '../data.js';
 import { actorFrom } from './actors.js';
 import { homeToTop } from './home.js';
+import { isSheetOpen } from './sheet.js';
 
 const TABS = ['home', 'actors', 'history', 'favs', 'settings'];
 
@@ -34,7 +35,7 @@ export function switchHash(hash) {
 const SEEN_KEY = 'vfHomeSeen';
 const seenAt = () => { try { return +localStorage.getItem(SEEN_KEY) || 0; } catch { return 0; } };
 const markSeen = () => { try { localStorage.setItem(SEEN_KEY, String(Date.now())); } catch { /* 保存できなければ数え続ける */ } };
-const seesNewest = () => !document.hidden && pageOf() === 'home' && scrollY < 300 && $('#new-pill').classList.contains('hidden');
+const seesNewest = () => !document.hidden && pageOf() === 'home' && !isSheetOpen() && scrollY < 300 && $('#new-pill').classList.contains('hidden');
 
 export function renderTabs() {
   const cur = current();
@@ -43,14 +44,21 @@ export function renderTabs() {
     if (b.dataset.tab === cur) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   }
   // 新着の数（ホームのタブのバッジ）。ホームの先頭を見たら 0 に戻り、そのあと見つかった分を数える
-  if (seesNewest()) markSeen();
   const seen = seenAt();
   let n = 0;
   for (const v of state.videos) if (isNew(v) && v.seenAt > seen) n++;
   const badge = $('#new-badge');
   badge.textContent = n > 99 ? '99+' : String(n);
   badge.classList.toggle('on', n > 0);
+  if (n) checkSeenLater();
 }
+
+// 見たかどうかは、ページの切り替え・位置の復元・「新しい動画」の知らせが済んでから判定する
+const checkSeenLater = debounce(() => {
+  if (!seesNewest()) return;
+  markSeen();
+  renderTabs();
+}, 1000);
 
 export function initTabbar() {
   $('#tabbar').onclick = (e) => {
@@ -66,7 +74,8 @@ export function initTabbar() {
   };
   addEventListener('hashchange', renderTabs);
   // 読み進めたあと先頭に戻ったときも、バッジを消す
-  addEventListener('scroll', debounce(() => { if ($('#new-badge').classList.contains('on') && seesNewest()) renderTabs(); }, 300), { passive: true });
+  addEventListener('scroll', () => { if ($('#new-badge').classList.contains('on')) checkSeenLater(); }, { passive: true });
+  on('sheetclose', checkSeenLater);
   on('data', debounce(renderTabs, 500)); // 収集のたびに、数千本を数え直さない
   renderTabs();
 }
