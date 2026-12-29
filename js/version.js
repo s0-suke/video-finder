@@ -6,9 +6,17 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.29.1';
+export const VERSION = '1.30.0';
 
 export const CHANGELOG = [
+  {
+    version: '1.30.0',
+    date: '2026-12-30',
+    items: [
+      '出演者の出演作を増やしました。品番やタイトルの一致に加えて、タイトルやタグに名前がある動画も紐付けます（短い名前や、複数の人が使う名前は、誤りを避けるため限定しています）',
+      '海外の出演者の本数は、照合が済んでいない動画や他の海外サイトの分も数えます',
+    ],
+  },
   {
     version: '1.29.1',
     date: '2026-12-29',

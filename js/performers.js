@@ -7,7 +7,8 @@
 import * as db from './db.js';
 import { state, rebuildAsync, emit, forgetPost } from './data.js';
 import { siteKind } from './site-kinds.js';
-import { replaceOverseasActors } from './actors.js';
+import { replaceOverseasActors, countOverseasVideos } from './actors.js';
+import { normName } from './actor-match-core.js';
 import { registerSettingsSection } from './ui/settings.js';
 import { nameCandidates, pickPerformer } from './performers-core.js';
 import { safeUrl } from './matching.js';
@@ -38,10 +39,13 @@ const targets = () => {
 // 照合済みの投稿から、出演者タブの行を作り直す
 async function publishActors(names) {
   const info = new Map(Object.values(names).filter(Boolean).map((p) => [p.name, p]));
-  const counts = new Map();
-  for (const post of state.posts.values()) for (const n of post.perf || []) counts.set(n, (counts.get(n) || 0) + 1);
+  const found = new Set();
+  for (const post of state.posts.values()) for (const n of post.perf || []) found.add(n);
+  // 本数は、照合していない投稿や他の海外サイトも含めて、名前が出てくる動画を数える（出演者のページと同じ）
+  const counts = countOverseasVideos(new Map([...found].map((n) => [normName(n), n])));
   const rows = [];
-  for (const [name, count] of counts) {
+  for (const name of found) {
+    const count = counts.get(name) || 0;
     const p = info.get(name);
     if (!p) continue;
     rows.push({
@@ -70,8 +74,11 @@ export async function matchPerformers() {
     const token = await db.kvGet('tpdbToken', '');
     if (!token) return;
     const todo = targets().filter((p) => !p.perfDone);
-    if (!todo.length) return setStatus('照合済みです');
     const names = await db.kvGet('tpdbNames', {});
+    if (!todo.length) {
+      await publishActors(names); // 収集で増えた動画のぶん、本数を数え直す
+      return setStatus('照合済みです');
+    }
     let batch = [];
     const flush = async () => {
       if (!batch.length) return;
@@ -81,8 +88,8 @@ export async function matchPerformers() {
       await db.kvSet('tpdbNames', names);
       await db.putAll('posts', rows);
       rows.forEach(forgetPost);
-      await publishActors(names);
       if (await rebuildAsync()) emit('data');
+      await publishActors(names);
     };
     for (let i = 0; i < todo.length; i++) {
       const post = todo[i];

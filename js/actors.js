@@ -11,7 +11,8 @@
 
 import * as db from './db.js';
 import { wpGet } from './wp.js';
-import { state, emit } from './data.js';
+import { state, emit, regionOf } from './data.js';
+import { nameMatcher, overseasNames, normName as matchName } from './actor-match-core.js';
 import { normalizeCode, releaseCode, releaseTitleKey } from './matching.js';
 import { decodeEntities, sleep } from './util.js';
 import { parseActorName, ageFromTitles, countTags, actorHay } from './actors-core.js';
@@ -56,6 +57,7 @@ export async function initActors() {
 }
 
 function resort() {
+  shared = null;
   sorted = [...state.actors.values()].sort((a, b) => (b.count || 0) - (a.count || 0) || a.display.localeCompare(b.display, 'ja'));
 }
 
@@ -162,7 +164,7 @@ export function enrich(id, mode = 'brief') {
 async function doEnrich(a, mode) {
   const full = mode === 'full';
   const names = await loadTagNames();
-  const pages = full ? 3 : 1;
+  const pages = full ? 6 : 1;
   const per = full ? 100 : 6;
   const posts = [];
   for (let page = 1, total = 1; page <= Math.min(total, pages); page++) {
@@ -219,17 +221,55 @@ export const ageOf = (a) => a.age || (a.profile && a.profile.age) || null;
 
 // ───────────── 手元の動画との照合 ─────────────
 
-/** 出演作の照合材料に当たる、手元の動画（新しい順。state.videos は新しい順）。照合材料がなければ [] */
+// 2 人以上が使っている名前（名前での紐付けに使わない）。resort() で作り直す
+let shared = null;
+function isSharedName(n) {
+  if (!shared) {
+    const seen = new Set();
+    shared = new Set();
+    for (const a of state.actors.values()) {
+      if (a.overseas) continue;
+      for (const x of new Set([a.display, ...(a.aliases || [])].map(matchName))) {
+        if (seen.has(x)) shared.add(x); else seen.add(x);
+      }
+    }
+  }
+  return shared.has(n);
+}
+
+const namesCache = new WeakMap(); // 動画 -> 海外の人名の候補
+const overseasNamesOf = (v) => {
+  let c = namesCache.get(v);
+  if (!c) namesCache.set(v, (c = overseasNames(v.sources.map((s) => s.title || ''), v.tags, v.sources.flatMap((s) => s.perf || []))));
+  return c;
+};
+
+/** 海外の動画のうち、名前（wanted のキー = 正規化した名前）に当たる本数。Map(名前 -> 本数) */
+export function countOverseasVideos(wanted) {
+  const counts = new Map();
+  for (const v of state.videos) {
+    if (regionOf(v) !== 'overseas') continue;
+    for (const n of overseasNamesOf(v)) if (wanted.has(n)) counts.set(wanted.get(n), (counts.get(wanted.get(n)) || 0) + 1);
+  }
+  return counts;
+}
+
+/** 出演作の照合材料か名前に当たる、手元の動画（新しい順。state.videos は新しい順） */
 export function videosOf(a) {
-  if (a && a.overseas) return state.videos.filter((v) => v.sources.some((s) => s.perf && s.perf.includes(a.name)));
-  const p = a && a.profile;
-  if (!p || (!p.codes.length && !p.tkeys.length)) return [];
-  const C = new Set(p.codes), T = new Set(p.tkeys);
+  if (!a) return [];
+  if (a.overseas) {
+    const n = matchName(a.name);
+    return state.videos.filter((v) => regionOf(v) === 'overseas' && overseasNamesOf(v).has(n));
+  }
+  const p = a.profile;
+  const C = new Set(p ? p.codes : []), T = new Set(p ? p.tkeys : []);
+  const byName = a.anonymous ? null : nameMatcher([a.display, ...(a.aliases || [])], isSharedName);
+  if (!C.size && !T.size && !byName) return [];
   const out = [];
   for (const v of state.videos) {
-    for (const s of v.sources) {
-      if ((s.code && C.has(normalizeCode(s.code))) || (T.size && T.has(releaseTitleKey(s.title || '')))) { out.push(v); break; }
-    }
+    const hit = v.sources.some((s) => (s.code && C.has(normalizeCode(s.code))) || (T.size && T.has(releaseTitleKey(s.title || ''))))
+      || (byName && regionOf(v) !== 'overseas' && byName(v.sources.map((s) => s.title || ''), v.tags));
+    if (hit) out.push(v);
   }
   return out;
 }
