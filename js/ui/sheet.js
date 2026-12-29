@@ -156,28 +156,46 @@ function bindMiniGestures() {
   addEventListener('resize', placeMini);
 }
 
-// 下スワイプで閉じる（指に合わせてシートを下げ、一定以上で閉じる）
+// 下スワイプで閉じる（指に合わせてシートを下げ、背景も明るくする。引いた量か、払う速さで閉じる）
+// 上のつまみ（grabber）の辺りは、中をスクロールしていても引いて閉じられる
 function bindSheetGestures(el) {
-  let startY = null, dy = 0;
+  let startY = null, dy = 0, samples = [];
+  const backdrop = $('#backdrop');
+  const release = () => { el.style.transition = ''; backdrop.style.transition = ''; backdrop.style.opacity = ''; };
   el.addEventListener('touchstart', (e) => {
-    startY = el.scrollTop <= 0 && !e.target.closest('.related, .tags, .dt-carousel') ? e.touches[0].clientY : null;
+    const t = e.touches[0];
+    const grab = t.clientY - el.getBoundingClientRect().top < 36;
+    startY = (grab || el.scrollTop <= 0) && !e.target.closest('.related, .tags, .dt-carousel, input, select') ? t.clientY : null;
     dy = 0;
+    samples = [{ y: t.clientY, t: e.timeStamp }];
+    el.dataset.grab = grab ? '1' : '';
   }, { passive: true });
   el.addEventListener('touchmove', (e) => {
     if (startY == null || !el.classList.contains('open')) return;
-    dy = e.touches[0].clientY - startY;
-    if (dy <= 0 || el.scrollTop > 0) { el.style.transform = ''; el.style.transition = ''; return; }
+    const y = e.touches[0].clientY;
+    dy = y - startY;
+    if (dy <= 0 || (el.scrollTop > 0 && !el.dataset.grab)) { dy = 0; el.style.transform = ''; release(); return; }
+    if (e.cancelable) e.preventDefault(); // 引いている間は、中身をゴムのようにスクロールさせない
+    samples.push({ y, t: e.timeStamp });
+    if (samples.length > 5) samples.shift();
     el.style.transition = 'none';
     el.style.transform = `translateY(${dy}px)`;
-  }, { passive: true });
-  el.addEventListener('touchend', () => {
+    backdrop.style.transition = 'none';
+    backdrop.style.opacity = String(Math.max(0, 1 - dy / el.offsetHeight));
+  }, { passive: false });
+  const end = (e) => {
     if (startY == null) return;
-    el.style.transition = '';
-    const close = dy > 90;
     startY = null;
+    const first = samples[0], last = samples[samples.length - 1];
+    const v = e.timeStamp - last.t > 100 ? 0 : (last.y - first.y) / Math.max(1, last.t - first.t); // px/ms
+    const close = e.type === 'touchend' && dy > 0 && v > -0.2 && (dy > 120 || (dy > 30 && v > 0.45));
+    release();
     if (close) closeSheet();
     else el.style.transform = '';
-  });
+    dy = 0;
+  };
+  el.addEventListener('touchend', end);
+  el.addEventListener('touchcancel', end);
 }
 
 export function initSheet() {

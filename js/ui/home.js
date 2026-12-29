@@ -15,6 +15,7 @@ import { createFeed, bindSearch, videoMatcher } from './feed.js';
 import { openFilters, openStudioPicker } from './filters.js';
 import { isSheetOpen } from './sheet.js';
 import { getRegion, setRegion, syncRegionToggles } from './region.js';
+import { saveSnapshot } from './snapshot.js';
 
 const CHIP_STUDIOS = 12;
 const KEY = 'homeFilters2';
@@ -129,8 +130,10 @@ function render({ keepScroll = false } = {}) {
   dirty = false;
   const y = window.scrollY;
   const list = compute();
+  $('#home-grid').classList.remove('stale');
   feed.setList(list);
   renderMeta(list.length);
+  saveSnapshot($('#home-grid'), $('#home-meta'), filters.q);
   renderChips();
   if (keepScroll) window.scrollTo(0, y); else window.scrollTo(0, 0);
 }

@@ -93,13 +93,13 @@ header {
 .state { text-align: center; color: var(--muted); padding: 32px 16px; font-size: 14px; }
 
 /* シート（詳細・フィルタ） */
-.backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 20; opacity: 0; pointer-events: none; transition: opacity .2s; }
+.backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 20; opacity: 0; pointer-events: none; transition: opacity .3s ease; }
 .backdrop.open { opacity: 1; pointer-events: auto; }
 .sheet {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 21;
   max-height: 92vh; overflow-y: auto; overscroll-behavior: contain;
   background: var(--surface); border-radius: 18px 18px 0 0;
-  transform: translateY(100%); transition: transform .25s ease;
+  transform: translateY(100%); transition: transform .38s cubic-bezier(.32,.72,0,1);
   padding: 8px 16px calc(20px + var(--safe-bottom));
 }
 @media (min-width: 720px) { .sheet { left: 50%; right: auto; width: 680px; margin-left: -340px; } }
@@ -424,3 +424,22 @@ html.cols-1 .cols-toggle .ic-two { display: none; }
 .region-toggle button.on { background: var(--accent); color: var(--accent-text); }
 .sort-btn { flex: none; height: 38px; padding: 0 10px; border-radius: 19px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 13px; white-space: nowrap; }
 .top-search .search { min-width: 0; }
+
+/* 起動直後に出す前回の先頭（ui/snapshot.js）。一覧ができるまでは押せない */
+.grid.stale { pointer-events: none; }
+
+/* ───────── 触った感触（ネイティブのアプリに寄せる） ───────── */
+/* 画像は読み込めたらふわっと出す（util.js の initImageFade） */
+.fade-img .thumb img, .fade-img .ag-photo img, .fade-img .av img { opacity: 0; transition: opacity .25s ease; }
+.fade-img .thumb img.ld, .fade-img .ag-photo img.ld, .fade-img .av img.ld, .grid.stale img { opacity: 1; }
+/* 画面の外のカードは描画を省いて、長い一覧のスクロールを軽くする */
+.grid > .card { content-visibility: auto; contain-intrinsic-size: auto 210px; }
+html.cols-1 .grid > .card { contain-intrinsic-size: auto 280px; }
+/* 押したら少し沈む。指を置いてすぐスクロールしたときに反応しないよう、少し待ってから */
+.card .thumb, .ag-card .ag-photo, .rel .thumb, .cast .av { transition: transform .2s ease; }
+.card:active .thumb, .ag-card:active .ag-photo, .rel:active .thumb, .cast:active .av { transform: scale(.96); transition-delay: .06s; }
+.chip, .btn, .icon-btn, .sort-btn, .back-btn, .tag, .source .btn { transition: opacity .15s, transform .15s; }
+.chip:active, .btn:active, .icon-btn:active, .sort-btn:active, .tag:active { transform: scale(.95); opacity: .75; }
+.back-btn:active, .link:active { opacity: .5; }
+.picker-row:active, .site:active { background-color: var(--surface-2); }
+button { touch-action: manipulation; }

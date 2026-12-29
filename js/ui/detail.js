@@ -122,8 +122,15 @@ function bindSideSwipe(el) {
     const dir = dx < 0 ? 1 : -1;
     const far = Math.abs(dx) > 70 || (Math.abs(dx) > 40 && Date.now() - start.t < 250);
     if (!far || !canSwipe(dir)) return reset(true);
-    reset(false);
-    if (dir < 0 && back.length) goBack(); else go(dir);
+    const move = () => { if (dir < 0 && back.length) goBack(); else go(dir); };
+    start = null; locked = false;
+    // 今の内容を画面の外へ送り出してから、次の内容を反対側から入れる
+    if (!el.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) { reset(false); return move(); }
+    const out = el.animate([{ transform: `translateX(${dx}px)` }, { transform: `translateX(${dir > 0 ? '-100%' : '100%'})`, opacity: 0.4 }], { duration: 130, easing: 'ease-in', fill: 'forwards' });
+    let done = false;
+    const next = () => { if (done) return; done = true; move(); out.cancel(); el.style.transform = ''; };
+    out.onfinish = next;
+    setTimeout(next, 220); // 画面が裏に回っていると onfinish が来ないことがある
   });
   el.addEventListener('touchcancel', () => reset(true));
 }

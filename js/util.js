@@ -51,3 +51,8 @@ export function debounce(fn, ms = 600) {
   let t = 0;
   return (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), ms); };
 }
+
+/** サムネイル・写真は、読み込めたらふわっと出す（css の .ld）。一度だけ呼ぶ */
+export function initImageFade() {
+  addEventListener('load', (e) => { if (e.target && e.target.tagName === 'IMG') e.target.classList.add('ld'); }, true);
+}

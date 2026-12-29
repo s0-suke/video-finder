@@ -182,9 +182,9 @@ export async function runSelftest() {
       fire('touchstart', from); fire('touchmove', to); fire('touchend', to, true);
     };
     swipe(300, 100);
-    assert(title() === list[1].title, '左へ払っても次の動画にならない');
+    assert(await until(() => title() === list[1].title, 2000), '左へ払っても次の動画にならない');
     swipe(100, 300);
-    assert(title() === list[0].title, '右へ払っても前の動画に戻らない');
+    assert(await until(() => title() === list[0].title, 2000), '右へ払っても前の動画に戻らない');
     closeSheet();
     await until(() => !isSheetOpen(), 3000);
     closeMini();

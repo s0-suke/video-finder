@@ -1,6 +1,6 @@
 // 起動処理とルーティング（#home / #actors / #history / #favs / #settings / #actor/<id>）
 
-import { $ } from './util.js';
+import { $, initImageFade } from './util.js';
 import { openDB } from './db.js';
 import { loadAll, rebuild, on } from './data.js';
 import { crawl, initCrawler, maybeAutoCollect, backfillProgress, repairCodes } from './crawler.js';
@@ -24,6 +24,7 @@ import { openHistory } from './ui/history-view.js';
 import { openFavs, favSegment } from './ui/favs.js';
 import { openActors, renderActorPage, initActorPage, actorIdFromHash, actorBack, actorFrom, underActor, dropSnapshots, takePush } from './ui/actors.js';
 import { slideIn, slideOut, settle } from './ui/nav.js';
+import { showSnapshot } from './ui/snapshot.js';
 
 // 開いているページだけを表示する。ページは URL のハッシュで決まる（ui/tabbar.js の pageOf）
 const PAGES = { home: '#view-home', actors: '#view-actors', history: '#view-history', favs: '#view-favs', actor: '#view-actor', settings: '#view-settings' };
@@ -112,6 +113,10 @@ function installTip() {
 }
 
 async function boot() {
+  initImageFade();
+  document.documentElement.classList.add('fade-img');
+  initLayout(); // 列数を先に決めてから、前回の先頭を出す
+  showSnapshot();
   await openDB();
   // 投稿と発売日の対応表を読んでから、一覧を 1 回だけ作る（6 万件の作り直しは iPhone で 1 秒前後かかる）
   await Promise.all([loadAll(), loadRelease()]);
@@ -123,7 +128,6 @@ async function boot() {
   initSheet();
   initSettings();
   initTabbar();
-  initLayout();
   initRegion();
   initActorPage({ onBack: () => {
     const { hash, reopen } = actorBack();

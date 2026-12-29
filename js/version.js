@@ -6,9 +6,18 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.33.1';
+export const VERSION = '1.34.0';
 
 export const CHANGELOG = [
+  {
+    version: '1.34.0',
+    date: '2026-12-30',
+    items: [
+      'アプリを開いた直後に、前回の一覧がすぐ表示されるようになりました',
+      '詳細は、指の速さに合わせて閉じられます。左右に払うと画面が流れてから次の動画に切り替わります',
+      '画像はふわっと表示し、押した項目が少し沈むようにしました。長い一覧のスクロールも軽くしています',
+    ],
+  },
   {
     version: '1.33.1',
     date: '2026-12-30',
