@@ -46,6 +46,7 @@ function makeSnapshot() {
   for (const x of snap.querySelectorAll('[id]')) x.removeAttribute('id');
   snap.classList.remove('moving');
   snap.classList.add('snapshot');
+  for (const x of snap.querySelectorAll('.thumb, .ag-photo')) x.style.visibility = ''; // 閉じる動きで隠している途中のものは出す
   snap.setAttribute('aria-hidden', 'true');
   snap.inert = true;
   el.before(snap);
@@ -452,6 +453,8 @@ export function initActorPage({ onBack }) {
     leaving = true;
     const under = underActor();
     const hash = location.hash;
+    if (under) under.style.pointerEvents = 'none'; // 出ていくあいだに、下のカードを押せないように
+    const release = () => { if (under) under.style.pointerEvents = ''; };
     const card = zoomedId === actorIdFromHash() && canZoom(layer()) ? visibleRect(`.ag-card[data-actor="${zoomedId}"]`, under) : null;
     if (card) {
       await zoomOut(layer(), card.rect, null, card.el.querySelector('img'));
@@ -460,13 +463,14 @@ export function initActorPage({ onBack }) {
     else await slideOut(layer(), under, from);
     zoomedId = null;
     const done = () => layer().getAnimations().forEach((x) => x.cancel()); // 縮んだまま止めていた動きを解く
-    if (location.hash !== hash) { done(); settle(layer(), under); leaving = false; return; } // 出ていくあいだにタブが押された
+    if (location.hash !== hash) { done(); release(); settle(layer(), under); leaving = false; return; } // 出ていくあいだにタブが押された
     const prev = trail[trail.length - 1];
     restoreTop = prev ? prev.top : 0;
     onBack(); // ここで route が前のページを出す
     done();
     prev?.snap?.remove();
     settle(layer(), under);
+    release();
     leaving = false;
   };
   $('#actor-back').onclick = () => leave();

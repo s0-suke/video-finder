@@ -108,10 +108,18 @@ export async function zoomIn(page, from, anchor, img) {
 
 /** サムネイル to へ縮める。いま指でずらしている位置から始める。終わったあとも縮んだまま（片付けは呼ぶ側） */
 export async function zoomOut(page, to, anchor, img) {
-  const now = page.style.transform && page.style.transform !== 'none' ? page.style.transform : 'translate(0px, 0px) scale(1)';
+  let now = page.style.transform && page.style.transform !== 'none' ? page.style.transform : 'translate(0px, 0px) scale(1)';
+  let clip = full().clipPath;
+  // 広がる途中で閉じたときは、いまの形を控えて開く動きを止めてから縮める（止めないと、行き先を測り違える）
+  if (page.getAnimations?.().length) {
+    const cs = getComputedStyle(page);
+    if (cs.transform !== 'none') now = cs.transform;
+    if (cs.clipPath !== 'none') clip = cs.clipPath;
+    page.getAnimations().forEach((a) => a.cancel());
+  }
   const end = shrunk(page, to, anchor);
   const box = cover(page, img, [{ opacity: 0 }, { opacity: 1, offset: 0.8 }, { opacity: 1 }], CLOSE_MS);
-  await run(page, [{ ...full(), transform: now, transformOrigin: '0 0' }, { ...end, transformOrigin: '0 0' }], CLOSE_MS, true);
+  await run(page, [{ clipPath: clip, transform: now, transformOrigin: '0 0' }, { ...end, transformOrigin: '0 0' }], CLOSE_MS, true);
   if (box) setTimeout(() => box.remove(), 60); // 呼ぶ側が page を隠してから
 }
 

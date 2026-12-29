@@ -2,7 +2,8 @@
 // 開いたときに履歴を 1 つ積むので、iPhone の戻るスワイプ / 戻るボタンで閉じられる
 //
 // ミニプレイヤー
-//   動画の詳細シートを閉じる（下スワイプ・外側のタップ・戻る操作）と、再生の有無に関わらず、閉じずにタブバーの上の小さな帯に縮める。
+//   再生中の動画の詳細シートを閉じる（下スワイプ・外側のタップ・戻る操作）と、閉じずにタブバーの上の小さな帯に縮める。
+//   再生していない詳細は、一覧の元のサムネイルへ縮んで閉じる（zoom.js）。
 //   iframe は DOM 上で動かすと読み込み直しになるので、シートの要素ごと縮めて（id を #mini に変え）、
 //   以降のシート用に空の #sheet を新しく作る。帯をタップすると、その要素を #sheet に戻して全体表示に戻す。
 
@@ -44,8 +45,9 @@ function grow(el, source) {
   show(el);
   thumb.style.visibility = 'hidden';
   zoomIn(el, from, el.querySelector('.hero')).then(() => {
-    thumb.style.visibility = '';
-    el.style.transition = '';
+    // 広がる途中で閉じたときは、縮む側（shrink）がこのサムネイルを隠し続けることがある
+    if (el.__hiding !== thumb) thumb.style.visibility = '';
+    if (!el.classList.contains('closing')) el.style.transition = '';
   });
 }
 
@@ -60,14 +62,19 @@ function shrink(el) {
   el.classList.add('closing');
   const sel = key ? `.card[data-key="${CSS.escape(key)}"], .rel[data-related="${CSS.escape(key)}"]` : '';
   const layer = document.querySelector('#view-actor:not(.hidden)');
-  const target = sel && el.scrollTop < 200 ? visibleRect(sel, layer || document.querySelector('.tab-page:not(.hidden)') || document) : null;
+  // 別のページへ移るために閉じるときは、前のページのカードへは縮めず、下へ落とす
+  const drop = dropNext;
+  dropNext = false;
+  const target = !drop && sel && el.scrollTop < 200 ? visibleRect(sel, layer || document.querySelector('.tab-page:not(.hidden)') || document) : null;
   let done;
   if (target && canZoom(el)) {
     el.style.transition = 'none';
     el.scrollTop = 0;
     target.el.style.visibility = 'hidden';
+    el.__hiding = target.el;
     done = zoomOut(el, target.rect, el.querySelector('.hero')).then(() => { target.el.style.visibility = ''; });
   } else {
+    el.getAnimations?.().forEach((a) => a.cancel()); // 広がる途中なら、開く動きを止めてから落とす
     el.style.transition = '';
     el.classList.remove('open');
     el.style.transform = '';
@@ -104,11 +111,15 @@ export function hide() {
   closing = false;
   // 画面の切り替え（ディープリンクなど）でシートを履歴を戻さずに閉じたとき、残ったシートの印を外す（次のシートの戻る操作が空振りしないように）
   if (history.state && history.state.sheet) history.replaceState({ ...history.state, sheet: false }, '');
-  $('#backdrop').classList.remove('open');
+  const backdrop = $('#backdrop');
+  backdrop.classList.remove('open');
+  backdrop.style.opacity = '';
+  backdrop.style.transition = '';
   document.body.style.overflow = '';
   if (onClose) { onClose(); onClose = null; }
   emit('sheetclose');
   if (isDetail(el) && !isPlaying(el)) return shrink(el);
+  dropNext = false;
   el.classList.remove('open');
   el.style.transform = '';
   el.style.borderRadius = '';
@@ -117,6 +128,7 @@ export function hide() {
   setTimeout(() => { if (!el.classList.contains('open') && !el.classList.contains('mini')) el.innerHTML = ''; }, 300);
 }
 
+let dropNext = false; // 次に閉じる詳細は、カードへ縮めない
 let closing = false; // 閉じる「戻る」（履歴）の popstate を待っている間は、もう一度戻らない
 export function closeSheet() {
   if (!isSheetOpen() || closing) return;
@@ -127,6 +139,7 @@ export function closeSheet() {
 /** シートを閉じて、閉じる「戻る」（履歴）が済んでから fn を呼ぶ（先にページを移すと、あとから届く「戻る」で元のページに引き戻される） */
 export function afterClose(fn) {
   if (closing) return; // 閉じている途中の 2 回目のタップ
+  dropNext = isSheetOpen();
   if (isSheetOpen() && history.state && history.state.sheet) { addEventListener('popstate', fn, { once: true }); closeSheet(); } else { closeSheet(); fn(); }
 }
 
@@ -220,11 +233,12 @@ function bindSheetGestures(el) {
   const zooms = () => el.classList.contains('tall') && isDetail(el) && !isPlaying(el) && canZoom(el);
   const back = () => { release(); el.style.transform = ''; el.style.borderRadius = ''; };
   el.addEventListener('touchstart', (e) => {
+    if (mode) back(); // 引いている途中で 2 本目の指が触れたら、元へ戻す
     start = null; mode = ''; dist = 0;
     if (e.touches.length !== 1) return;
     const t = e.touches[0];
     const grab = t.clientY - el.getBoundingClientRect().top < 36 && !el.classList.contains('tall');
-    const edge = t.clientX < EDGE && zooms();
+    const edge = t.clientX < EDGE && zooms() && !el.querySelector('[data-act="back"]'); // 戻り先があれば、前後のスワイプ（detail.js）が 1 つ戻る
     const top = (grab || el.scrollTop <= 0) && !e.target.closest('.related, .tags, .cast-row, .perf-row, .dt-carousel, input, select');
     if (!edge && !top) return;
     start = { x: t.clientX, y: t.clientY, edge, top, grab };

@@ -338,6 +338,21 @@ export async function runSelftest() {
     await tab('actors'); // 次のテストは出演者タブから
   });
 
+  await check('詳細: 広がる途中で閉じても、サムネイルが消えたままにならない', async () => {
+    await tab('home');
+    window.scrollTo(0, 0);
+    await wait(300);
+    const card = $('#home-grid .card');
+    card.click();
+    await wait(80);
+    $('#sheet .detail-close').click();
+    await wait(900);
+    assert(!isSheetOpen(), 'シートが開いたまま');
+    assert(!document.querySelector('.sheet.closing'), '閉じる途中の画面が残っている');
+    assert(!card.querySelector('.thumb').style.visibility, 'サムネイルが隠れたまま');
+    await tab('actors');
+  });
+
   await check('出演者: ♥ でお気に入りに付け外しでき、詳細ページを開ける', async () => {
     await until(() => $('#actors-list .ag-card'), 3000);
     const card = $('#actors-list .ag-card');

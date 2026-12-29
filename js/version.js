@@ -6,9 +6,14 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.37.2';
+export const VERSION = '1.37.3';
 
 export const CHANGELOG = [
+  {
+    version: '1.37.3',
+    date: '2026-12-30',
+    items: ['詳細が広がる途中で閉じたときや、2 本目の指が触れたときに、画面が崩れたり暗いままになったりしないようにしました', '関連動画をたどった詳細では、左端から右へ払うと 1 つ前に戻るようにしました'],
+  },
   {
     version: '1.37.2',
     date: '2026-12-30',

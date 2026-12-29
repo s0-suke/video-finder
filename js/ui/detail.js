@@ -19,6 +19,7 @@ import { releaseSpan, releaseLabel } from '../release.js';
 import { openSheet, closeSheet, afterClose, miniPlayer, expandMini, closeMini } from './sheet.js';
 import { showHome } from './home.js';
 import { gotoActor } from './actors.js';
+import { canZoom } from './zoom.js';
 import { mountCast } from './cast.js';
 import { findActor } from '../actors.js';
 import { track, usageContext, currentSurface } from '../analytics.js';
@@ -103,8 +104,10 @@ function bindSideSwipe(el) {
   };
   el.addEventListener('touchstart', (e) => {
     reset(false);
-    // 左端（24px）から右へ払うのは「閉じる」に使う（ui/sheet.js）
-    if (e.touches.length === 1 && e.touches[0].clientX >= 24 && !e.target.closest(NO_SWIPE)) start = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() };
+    // 左端（24px）から右へ払うのは「閉じる」に使う（ui/sheet.js）。閉じる側が受けないとき（戻り先がある・再生中・動きを減らす設定）は、ここで受ける
+    const root = el.closest('.sheet');
+    const edgeCloses = root && canZoom(root) && !root.querySelector('[data-act="back"], .hero iframe, .hero video');
+    if (e.touches.length === 1 && (e.touches[0].clientX >= 24 || !edgeCloses) && !e.target.closest(NO_SWIPE)) start = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() };
   }, { passive: true });
   el.addEventListener('touchmove', (e) => {
     if (!start) return;
@@ -277,7 +280,7 @@ export function openDetail(video, opts = {}) {
           main.disabled = false;
           main.textContent = '▶ 再生';
           main.dataset.embed = mainUrl;
-          if (opts.autoplay && main.isConnected) play(mainUrl);
+          if (opts.autoplay && main.isConnected && !main.closest('.closing')) play(mainUrl);
         }
       })
       .catch(() => { slot.innerHTML = '<span class="note">プレイヤーを取得できません</span>'; });
