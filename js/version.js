@@ -6,9 +6,16 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.37.0';
+export const VERSION = '1.37.1';
 
 export const CHANGELOG = [
+  {
+    version: '1.37.1',
+    date: '2026-12-30',
+    items: [
+      '「はじめての取得中」の表示を下（タブバーの上）に移し、画面の上の大きな余白をなくしました。開始直後に 100% と出ることもなくしました',
+    ],
+  },
   {
     version: '1.37.0',
     date: '2026-12-30',

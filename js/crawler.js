@@ -158,6 +158,7 @@ async function crawlPages(site, start, { stopWhenKnown, track, maxPage = Infinit
       per_page: PER_PAGE, page, _fields: listFields(site),
     });
     total = totalPages;
+    if (track) site.totalPages = totalPages;
     if (!data.length) break;
     const rows = await toPosts(site, data, { backfill: !!track });
     checkAlive(site, gen);
@@ -310,8 +311,9 @@ export function backfillProgress() {
   if (!pending.length) return null;
   let done = 0, total = 0;
   for (const s of pending) {
+    // まだ 1 ページも読んでいないサイトは、総ページ数が分からない。前回の値（なければ仮の 50）で数える（100% と出ないように）
     const p = s.progress || { page: s.backfillPage || 0, total: 0 };
-    done += p.page; total += Math.max(p.total, p.page, 1);
+    done += p.page; total += Math.max(p.total || s.totalPages || 50, p.page);
   }
   return done / total;
 }
