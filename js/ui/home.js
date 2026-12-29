@@ -278,7 +278,12 @@ function init() {
   const onClick = (e) => {
     if (e.target.closest('[data-back]')) return goBack();
     const other = e.target.closest('[data-other]');
-    if (other) return setRegion(other.dataset.other);
+    if (other) { // 「前の一覧に戻る」は残したまま、区分だけ移る
+      moving = true;
+      setRegion(other.dataset.other);
+      moving = false;
+      return;
+    }
     const c = e.target.closest('[data-clear]');
     if (c) return clearCondition(c.dataset.clear);
     const v = e.target.closest('[data-view]');

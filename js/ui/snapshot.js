@@ -39,6 +39,8 @@ export function showSnapshot() {
   const meta = document.querySelector('#home-meta');
   if (snap.count) { const s = document.createElement('span'); s.textContent = snap.count; meta.replaceChildren(s); }
   view.classList.remove('hidden');
+  // 右のほうのスタジオを選んでいたら、見えるところまで寄せる（見出しを出したあとの描き直しは、同じ内容なら寄せないため）
+  document.querySelector('#home-chips .chip.on:not([data-view])')?.scrollIntoView({ inline: 'center', block: 'nearest' });
 }
 
 let tapped = null;
