@@ -7,7 +7,7 @@
 // - カードと詳細の本数は、手元の動画の本数（actors.js の localCountOf / videosOf）
 // - お気に入りは actors.js の isFavActor / toggleFavActor。♥ を押すと全部の画面の ♥ が合う（'favactors' イベント）
 
-import { $, esc, toast } from '../util.js';
+import { $, esc, toast, wasLoaded } from '../util.js';
 import { on } from '../data.js';
 import { actorSummary } from '../actors-core.js';
 import {
@@ -107,7 +107,7 @@ export const actorIdFromHash = () => {
 
 export const photoHTML = (a) => {
   const photo = photoOf(a);
-  return photo ? `<img${isHeadshot(a) ? ' class="headshot"' : ''} src="${esc(photo)}" loading="lazy" referrerpolicy="no-referrer" alt="">` : `<span class="av-ph">${esc(initial(a))}</span>`;
+  return photo ? `<img${isHeadshot(a) || wasLoaded(photo) ? ` class="${isHeadshot(a) ? 'headshot' : ''}${wasLoaded(photo) ? ' ld' : ''}"` : ''} src="${esc(photo)}" loading="lazy" referrerpolicy="no-referrer" alt="">` : `<span class="av-ph">${esc(initial(a))}</span>`;
 };
 
 const heartHTML = (a) => {

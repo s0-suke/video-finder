@@ -5,7 +5,7 @@
 // - videoMatcher: キーワード（タイトル・品番・タグ・スタジオ名）に当たる動画の判定（list-core.js）
 // - bindSearch: タブ内の検索欄（日本語入力の変換中は絞らない）
 
-import { esc, toast, bindThumbFallback } from '../util.js';
+import { esc, toast, bindThumbFallback, fadeClass } from '../util.js';
 import { on, isNew } from '../data.js';
 import { isFav, toggleFav } from '../favorites.js';
 import { viewedAt } from '../history.js';
@@ -21,7 +21,7 @@ export function cardHTML(v, i, { dateBy = 'post' } = {}) {
   const date = dateBy === 'release' ? (v.release ? `発売 ${shortDate(v.release)}${v.releaseSrc === 'estimate' ? '頃' : ''}` : '発売日不明') : shortDate(v.date);
   return `<button class="card" data-i="${i}" data-key="${esc(v.key)}">
     <div class="thumb">
-      ${v.thumb ? `<img src="${esc(v.thumb)}" loading="lazy" referrerpolicy="no-referrer" alt="">` : `<div class="ph">${esc(v.studio || v.title.slice(0, 12))}</div>`}
+      ${v.thumb ? `<img src="${esc(v.thumb)}"${fadeClass(v.thumb)} loading="lazy" referrerpolicy="no-referrer" alt="">` : `<div class="ph">${esc(v.studio || v.title.slice(0, 12))}</div>`}
       ${v.code ? `<span class="badge code">${esc(v.code)}</span>` : ''}
       ${isNew(v) ? '<span class="badge new">NEW</span>' : ''}
       <span class="qfav${fav ? ' on' : ''}" role="button" aria-label="お気に入り" aria-pressed="${fav}" data-qfav="${esc(v.key)}">${fav ? '♥' : '♡'}</span>

@@ -53,9 +53,19 @@ export function debounce(fn, ms = 600) {
 }
 
 /** サムネイル・写真は、読み込めたらふわっと出す（css の .ld）。一度だけ呼ぶ */
+const loadedImages = new Set(); // 一度出せた画像の URL
+
+/** 一覧を作り直すときの img に付ける class。一度出せた画像は、ふわっと出し直さない（灰色に瞬かないように） */
+export const wasLoaded = (src) => loadedImages.has(src);
+export const fadeClass = (src) => (wasLoaded(src) ? ' class="ld"' : '');
+
 export function initImageFade() {
   // img の load は window まで届かないので、document で受ける
-  document.addEventListener('load', (e) => { if (e.target && e.target.tagName === 'IMG') e.target.classList.add('ld'); }, true);
+  document.addEventListener('load', (e) => {
+    if (!e.target || e.target.tagName !== 'IMG') return;
+    e.target.classList.add('ld');
+    loadedImages.add(e.target.getAttribute('src'));
+  }, true);
 }
 
 /** 手応えを返す（iPhone アプリ版だけ。Safari には振動の仕組みがないので何もしない） */

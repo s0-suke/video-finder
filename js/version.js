@@ -6,9 +6,14 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.38.0';
+export const VERSION = '1.39.0';
 
 export const CHANGELOG = [
+  {
+    version: '1.39.0',
+    date: '2026-12-30',
+    items: ['一覧が更新されるときに、一度表示したサムネイルや写真が灰色に瞬かないようにしました'],
+  },
   {
     version: '1.38.0',
     date: '2026-12-30',
