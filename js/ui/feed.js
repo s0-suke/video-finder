@@ -37,11 +37,11 @@ function progressBar(key) {
   return p ? `<span class="progress"><i style="width:${Math.min(100, (p.pos / p.dur) * 100).toFixed(1)}%"></i></span>` : '';
 }
 
-/** 再生して閉じたら、画面にあるカードの線を合わせる */
-on('sheetclose', () => {
-  for (const c of document.querySelectorAll('.card[data-key]')) {
+/** 再生位置が変わったら、画面にあるカードの線を合わせる（ミニプレイヤーで見ている間も） */
+on('position', (key) => {
+  for (const c of document.querySelectorAll(`.card[data-key="${CSS.escape(key)}"]`)) {
     c.querySelector('.thumb .progress')?.remove();
-    c.querySelector('.thumb')?.insertAdjacentHTML('beforeend', progressBar(c.dataset.key));
+    c.querySelector('.thumb')?.insertAdjacentHTML('beforeend', progressBar(key));
   }
 });
 

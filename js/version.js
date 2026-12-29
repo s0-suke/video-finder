@@ -6,9 +6,16 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.50.1';
+export const VERSION = '1.50.2';
 
 export const CHANGELOG = [
+  {
+    version: '1.50.2',
+    date: '2026-12-30',
+    items: [
+      'ミニプレイヤーで見た動画にも、見た割合の線がすぐ出るようにしました',
+    ],
+  },
   {
     version: '1.50.1',
     date: '2026-12-30',

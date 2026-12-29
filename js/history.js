@@ -63,6 +63,7 @@ export function savePosition(key, pos, dur) {
   r.pos = dur - pos < Math.max(30, dur * 0.05) ? 0 : Math.floor(pos);
   r.dur = Math.floor(dur);
   db.put('history', r).catch(() => {});
+  emit('position', key);
 }
 
 /** 1 本を履歴から消す */

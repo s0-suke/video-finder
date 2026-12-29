@@ -289,7 +289,6 @@ export async function runSelftest() {
     savePosition(key, 100, 600);
     await recordView(video); // 再生し直しても位置は残る
     assert(progressOf(key)?.pos === 100, '位置が残らない');
-    emit('sheetclose');
     assert($(`#home-grid .card[data-key="${CSS.escape(key)}"] .progress`), 'カードに線が出ない');
     openDetail(video);
     await wait(600);
