@@ -3,15 +3,16 @@
 // - 出演者タブ（#actors）: 正方形の写真を 2 列に並べたグリッド。名前・特徴での検索、体型・特徴タグ・名前あり・お気に入りでの絞り込み、並び順
 // - mountActorGrid: そのグリッドの部品（お気に入りのタブの「出演者」でも使う）
 // - 詳細ページ（#actor/<id>）: 写真・別名・身長/体重/年齢・タグ・出演作
-// - 写真は、一覧に出てきたカードから少しずつ取る（actors.js の enrich。出演作のアイキャッチ画像）。自分で登録した写真が優先
+// - 写真は、一覧に出てきたカードから少しずつ取る（actors.js の enrich。出演作のアイキャッチ画像）
+// - カードと詳細の本数は、手元の動画の本数（actors.js の localCountOf / videosOf）
 // - お気に入りは actors.js の isFavActor / toggleFavActor。♥ を押すと全部の画面の ♥ が合う（'favactors' イベント）
 
 import { $, esc, toast } from '../util.js';
 import { on } from '../data.js';
 import { actorSummary } from '../actors-core.js';
 import {
-  allActors, getActor, searchActors, enrich, videosOf, ageOf, isFavActor, toggleFavActor, setCustom, photoOf,
-  syncIndex, loadTagList, actorsWithTag,
+  allActors, getActor, searchActors, enrich, videosOf, ageOf, isFavActor, toggleFavActor, photoOf,
+  localCountOf, localCountsReady, refreshLocalCounts, syncIndex, loadTagList, actorsWithTag,
 } from '../actors.js';
 import { openDetail } from './detail.js';
 import { bindSearch, cardHTML } from './feed.js';
@@ -50,7 +51,8 @@ const heartHTML = (a) => {
 
 function cardInfo(a) {
   const sum = actorSummary({ ...a, age: ageOf(a) });
-  return [sum || a.descriptor || a.label, `${a.count.toLocaleString()} 本`].filter(Boolean).join(' · ');
+  const n = localCountOf(a);
+  return [sum || a.descriptor || a.label, n === null ? '' : `${n.toLocaleString()} 本`].filter(Boolean).join(' · ');
 }
 
 /** グリッドの 1 枚 */
@@ -166,9 +168,12 @@ export function mountActorGrid(container) {
   });
   // ♥ が変わったら（別の画面でも）、この一覧の ♥ だけ合わせる（並びはそのまま。押したカードが動かないように）
   on('favactors', () => { if (grid.isConnected) syncHearts(grid); });
+  on('actorcounts', () => { for (const card of grid.querySelectorAll('.ag-card')) { const a = getActor(+card.dataset.actor); if (a) refreshCard(grid, a); } });
+  on('data', () => { if (grid.offsetParent) refreshLocalCounts(); });
 
   return {
     setRows(next, emptyText = '見つかりません') {
+      refreshLocalCounts();
       rows = next;
       shown = 0;
       grid.innerHTML = '';
@@ -193,6 +198,7 @@ let tags = [];
 let tagSet = null; // 選んだタグの付いた作品の出演者 id（取得中は null）
 let tagBusy = 0; // 取得の通し番号（選び直したら古い取得の結果は捨てる）
 let dirty = true;
+let sortedByCount = false; // 手元の本数で並べたか（初めて数え終わったら並べ直す）
 
 function computeActors() {
   let r = searchActors(af.q, { minCount: 1 });
@@ -202,6 +208,7 @@ function computeActors() {
   else if (af.mode !== 'fav') r = r.filter((a) => !a.overseas);
   if (af.tag && tagSet && af.mode !== 'overseas') r = r.filter((a) => tagSet.has(a.id));
   if (af.sort === 'name') r = [...r].sort((a, b) => a.display.localeCompare(b.display, 'ja'));
+  else r = [...r].sort((a, b) => (localCountOf(b) || 0) - (localCountOf(a) || 0) || b.count - a.count); // 手元の本数順
   return r;
 }
 
@@ -219,6 +226,7 @@ function renderActorChips() {
 
 function renderActorList() {
   dirty = false;
+  sortedByCount = localCountsReady();
   const rows = computeActors();
   const loadingTag = af.tag && !tagSet;
   renderActorChips();
@@ -263,6 +271,8 @@ function initActors() {
     renderActorList();
   };
   on('actors', () => { if (location.hash !== '#actors') dirty = true; });
+  // 本数を数え直したら、次に開いたとき並べ直す。初めて数えたときは、すぐ並べ直す
+  on('actorcounts', () => { if (location.hash !== '#actors') dirty = true; else if (!sortedByCount && af.sort === 'count') renderActorList(); });
   // 公式サイトの写真が届いたら（アプリ版）、いま見ている一覧を描き直す
   addEventListener('vfPhotosChanged', () => { if (location.hash === '#actors') renderActorList(); else dirty = true; });
   tags = [];
@@ -285,6 +295,7 @@ export function openActors() {
   } else {
     syncIndex().catch(() => {}); // 古ければ（7 日）裏で更新
   }
+  refreshLocalCounts();
   if (dirty || empty || !actorsGrid.count()) renderActorList(); else renderActorChips();
 }
 
@@ -321,16 +332,12 @@ export function renderActorPage(id) {
       </div>
       ${(p.tags && p.tags.length) ? `<div class="ap-tags">${p.tags.map((t) => `<span class="dt-chip">${esc(t.name)}<small> ${t.n}</small></span>`).join('')}</div>` : ''}
       <div class="ap-stats">
-        ${cur.overseas ? '' : `<span><b>${cur.count.toLocaleString()}</b> 本 <small>otokoki の出演作</small></span>`}
         <span><b>${vids.length.toLocaleString()}</b> 本 <small>手元の動画</small></span>
         ${p.latest ? `<span><small>最新の出演作</small> ${esc(p.latest.slice(0, 10).replace(/-/g, '/'))}</span>` : ''}
       </div>
       <div class="ap-links">
         <button class="btn" type="button" data-act="search-words">名前で動画を探す</button>
         ${cur.link ? `<a class="btn" href="${esc(cur.link)}" target="_blank" rel="noopener noreferrer">${cur.overseas ? 'ThePornDB' : 'otokoki'} で見る ↗</a>` : ''}
-        <button class="btn ghost" type="button" data-act="set-photo">写真を設定</button>
-        ${cur.custom && cur.custom.photo ? '<button class="btn ghost" type="button" data-act="clear-photo">写真を外す</button>' : ''}
-        <input type="file" accept="image/*" id="ap-file" hidden>
       </div>
       <div class="section-title">手元の出演作</div>
       ${p.full ? '' : '<div class="note" id="ap-loading">出演作を照合しています…</div>'}
@@ -349,29 +356,12 @@ export function renderActorPage(id) {
   });
 }
 
-/** 選んだ画像を 256px 四方（中央切り抜き）の JPEG にして data URL で返す */
-async function shrink(file) {
-  const bmp = await createImageBitmap(file);
-  const n = Math.min(bmp.width, bmp.height), S = 256;
-  const c = document.createElement('canvas');
-  c.width = c.height = S;
-  c.getContext('2d').drawImage(bmp, (bmp.width - n) / 2, (bmp.height - n) / 2, n, n, 0, 0, S, S);
-  return c.toDataURL('image/jpeg', 0.85);
-}
-
 export function initActorPage({ onBack }) {
   const root = $('#view-actor-body');
   bindAvatarFallback(root);
-  root.addEventListener('change', async (e) => {
-    if (e.target.id !== 'ap-file' || !e.target.files[0]) return;
-    try { await setCustom(+root.dataset.id, { photo: await shrink(e.target.files[0]) }); } catch { toast('画像を読み込めませんでした'); }
-    renderActorPage(+root.dataset.id);
-  });
   root.addEventListener('click', (e) => {
     const heart = e.target.closest('[data-fav-actor]');
     if (heart) return onHeart(+heart.dataset.favActor);
-    if (e.target.closest('[data-act="set-photo"]')) return $('#ap-file').click();
-    if (e.target.closest('[data-act="clear-photo"]')) return setCustom(+root.dataset.id, { photo: '' }).then(() => renderActorPage(+root.dataset.id));
     if (e.target.closest('[data-act="search-words"]')) {
       const a = getActor(+root.dataset.id);
       if (a) showHome({ q: a.aliases.find((x) => x.length >= 2) || a.display, ...(a.overseas ? { region: 'overseas' } : {}) });

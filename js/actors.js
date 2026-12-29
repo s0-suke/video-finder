@@ -7,12 +7,12 @@
 // 出演者のお気に入りは localStorage の vfFavActors（{ 出演者 id: 表示名 }）。スタジオのお気に入りと同じ作り。
 //
 // 注意: 取れるのは otokoki が公開している情報だけ。顔写真ではなく、出演作のアイキャッチ画像を「代表画像」として使う
-// 公式サイトの写真は、アプリ版が端末の中だけで読み取ったものを使う（下の officialPhotoOf。リポジトリ・サーバーには置かない）。気に入った写真は出演者のページから自分で登録もできる。
+// 公式サイトの写真は、アプリ版が端末の中だけで読み取ったものを使う（下の officialPhotoOf。リポジトリ・サーバーには置かない）。
 
 import * as db from './db.js';
 import { wpGet } from './wp.js';
-import { state, emit, regionOf } from './data.js';
-import { nameMatcher, overseasNames, normName as matchName } from './actor-match-core.js';
+import { state, emit, on, regionOf } from './data.js';
+import { nameMatcher, nameIndex, overseasNames, normName as matchName } from './actor-match-core.js';
 import { normalizeCode, releaseCode, releaseTitleKey } from './matching.js';
 import { decodeEntities, sleep } from './util.js';
 import { parseActorName, ageFromTitles, countTags, actorHay } from './actors-core.js';
@@ -33,15 +33,14 @@ const clean = (s) => String(s || '').replace(/^[_＿◆■●]+/, '').trim();
 
 // ───────────── 読み込み・索引 ─────────────
 
-/** 海外の出演者（performers.js が照合結果から作る）を入れ替える。写真の自分の登録は残す */
+/** 海外の出演者（performers.js が照合結果から作る）を入れ替える */
 export async function replaceOverseasActors(rows) {
-  const next = rows.map((r) => ({ ...r, custom: (state.actors.get(r.id) || {}).custom }));
-  const keep = new Set(next.map((r) => r.id));
+  const keep = new Set(rows.map((r) => r.id));
   const gone = [...state.actors.values()].filter((a) => a.overseas && !keep.has(a.id)).map((a) => a.id);
   for (const id of gone) state.actors.delete(id);
   if (gone.length) await db.deleteKeys('actors', gone);
-  await db.putAll('actors', next);
-  for (const r of next) state.actors.set(r.id, r);
+  await db.putAll('actors', rows);
+  for (const r of rows) state.actors.set(r.id, r);
   resort();
   emit('actors');
 }
@@ -58,6 +57,7 @@ export async function initActors() {
 
 function resort() {
   shared = null;
+  countsStale = true;
   sorted = [...state.actors.values()].sort((a, b) => (b.count || 0) - (a.count || 0) || a.display.localeCompare(b.display, 'ja'));
 }
 
@@ -212,6 +212,7 @@ async function doEnrich(a, mode) {
   };
   try { await db.put('actors', row); } catch (e) { console.warn('出演者を保存できませんでした', e); }
   state.actors.set(row.id, row);
+  if (full && counts) { counts.set(row.id, videosOf(row).length); emit('actorcounts'); } // 照合材料が増えたぶん
   emit('actors');
   return row;
 }
@@ -275,6 +276,51 @@ export function videosOf(a) {
 }
 
 
+// ───────────── 手元の本数（一覧のカード用） ─────────────
+
+let counts = null; // 国内の出演者 id -> 本数（videosOf と同じ判定を、全員ぶんまとめて数える）
+let countsStale = true;
+let counting = null;
+on('data', () => { countsStale = true; });
+
+/** 手元の動画の本数。まだ数えていなければ null（海外の行は、作るときに数えてある） */
+export const localCountOf = (a) => (a.overseas ? a.count : counts ? counts.get(a.id) || 0 : null);
+export const localCountsReady = () => !!counts;
+
+/** 本数が古ければ数え直す。終わったら 'actorcounts' を知らせる */
+export function refreshLocalCounts() {
+  if (!countsStale || counting || !state.videos.length || !state.actors.size) return;
+  counting = countAll()
+    .then((next) => { counts = next; emit('actorcounts'); })
+    .catch((e) => console.warn('出演者の本数を数えられませんでした', e))
+    .finally(() => { counting = null; refreshLocalCounts(); });
+}
+
+async function countAll() {
+  countsStale = false;
+  const byCode = new Map(), byTitle = new Map();
+  const push = (map, k, id) => { const l = map.get(k); if (l) l.push(id); else map.set(k, [id]); };
+  const jp = [...state.actors.values()].filter((a) => !a.overseas);
+  for (const a of jp) {
+    for (const c of (a.profile && a.profile.codes) || []) push(byCode, c, a.id);
+    for (const k of (a.profile && a.profile.tkeys) || []) push(byTitle, k, a.id);
+  }
+  const byName = nameIndex(jp.filter((a) => !a.anonymous).map((a) => ({ id: a.id, names: [a.display, ...(a.aliases || [])] })), isSharedName);
+  const next = new Map();
+  const videos = state.videos;
+  let at = Date.now();
+  for (const v of videos) {
+    const ids = regionOf(v) !== 'overseas' ? byName(v.sources.map((s) => s.title || ''), v.tags) : new Set();
+    for (const s of v.sources) {
+      if (s.code) for (const id of byCode.get(normalizeCode(s.code)) || []) ids.add(id);
+      if (byTitle.size) for (const id of byTitle.get(releaseTitleKey(s.title || '')) || []) ids.add(id);
+    }
+    for (const id of ids) next.set(id, (next.get(id) || 0) + 1);
+    if (Date.now() - at > 12) { await sleep(0); at = Date.now(); } // 画面を固めない
+  }
+  return next;
+}
+
 // ───────────── 体型・特徴タグでの絞り込み ─────────────
 
 const TAG_LIST_TTL = 30 * DAY;
@@ -316,21 +362,6 @@ export async function actorsWithTag(tagId, onProgress) {
   return only(all);
 }
 
-// ───────────── 自分で足す情報（端末内だけ） ─────────────
-
-/** 写真（縮小した data URL）を、自分で登録する。空文字で消す。索引の更新でも残る */
-export async function setCustom(id, patch) {
-  const a = state.actors.get(+id);
-  if (!a) return null;
-  const custom = { ...(a.custom || {}), ...patch };
-  for (const k of Object.keys(custom)) if (!custom[k]) delete custom[k];
-  const row = { ...a, custom };
-  await db.put('actors', row);
-  state.actors.set(row.id, row);
-  emit('actors');
-  return row;
-}
-
 // 公式サイトの写真（アプリ版だけ）。iOS アプリが、端末の中で公式サイトの出演者一覧を読み取って、
 // この端末の localStorage の vfOfficialPhotos（{ at, photos: { 照合キー: 画像の URL } }）に置く（ios の BrowserModel+Photos.swift）。
 // サーバー・リポジトリには置かない（各サイトの規約のため、端末の中だけで使う）。照合キーは NFKC・小文字・空白なしの名前。
@@ -355,8 +386,8 @@ export function officialPhotoOf(a) {
   return null;
 }
 
-/** 表示する写真: 自分で登録したもの → 公式サイトの写真 → 出演作のサムネイル */
-export const photoOf = (a) => (a.custom && a.custom.photo) || officialPhotoOf(a) || (a.profile && a.profile.photo) || null;
+/** 表示する写真: 公式サイトの写真 → 出演作のサムネイル */
+export const photoOf = (a) => officialPhotoOf(a) || (a.profile && a.profile.photo) || null;
 
 // ───────────── お気に入り ─────────────
 

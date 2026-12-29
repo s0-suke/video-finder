@@ -6,7 +6,7 @@
 
 import { $, $$ } from './util.js';
 import { state, DEFAULT_SITES } from './data.js';
-import { allActors, getActor, isFavActor, toggleFavActor } from './actors.js';
+import { allActors, getActor, isFavActor, toggleFavActor, videosOf } from './actors.js';
 import * as db from './db.js';
 import { filters } from './ui/home.js';
 import { recentKeys } from './history.js';
@@ -176,6 +176,18 @@ export async function runSelftest() {
     const r = $('#actors-list .ag-photo').getBoundingClientRect();
     assert(Math.abs(r.width - r.height) < 2, `正方形でない: ${r.width}x${r.height}`);
     return `${allActors().length} 人 / 表示 ${cs.length}`;
+  });
+
+  await check('出演者: カードの本数は手元の動画の本数', async () => {
+    const find = () => $$('#actors-list .ag-card').find((c) => /\d+ 本$/.test(c.querySelector('.ag-sub').textContent));
+    await until(find, 20000);
+    const card = find();
+    assert(card, 'カードに本数が出ない');
+    const a = getActor(+card.dataset.actor);
+    const n = +card.querySelector('.ag-sub').textContent.match(/([\d,]+) 本$/)[1].replace(/,/g, '');
+    const actual = videosOf(a).length;
+    assert(n === actual, `カード ${n} 本 / 手元 ${actual} 本`);
+    return `${a.display} ${n} 本`;
   });
 
   await check('出演者: 検索で名前を絞り込める', async () => {

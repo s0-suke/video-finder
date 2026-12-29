@@ -6,9 +6,17 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.30.0';
+export const VERSION = '1.31.0';
 
 export const CHANGELOG = [
+  {
+    version: '1.31.0',
+    date: '2026-12-30',
+    items: [
+      '国内の出演者の本数を、カードもページも手元の動画の本数にそろえました。「作品数順」も手元の本数で並びます（出演者のページを開くと品番の照合が増え、本数が増えることがあります）',
+      '出演者の写真を自分で設定する機能をなくしました',
+    ],
+  },
   {
     version: '1.30.0',
     date: '2026-12-30',

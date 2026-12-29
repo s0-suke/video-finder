@@ -17,38 +17,64 @@ function usable(n, alias) {
   return KANJI.test(n) && n.length >= 3;
 }
 
+// otokoki の「出演者」には、人名ではなく特徴やプレイを表す項目もある（潮吹き・ゴリマッチョ・サッカー部員など）。名前での紐付けに使わない
+const GENERIC = /筋|マッチョ|部員|学生|大生|青年|男子|男優|ノンケ|イケメン|巨根|マラ|亀頭|責め|潮吹|射精|色白|短髪|爽やか|体型|スリム|先生|マスク|リーマン|ボクサー|フィジーカー|童貞|[系顔]$|^next door$/;
+
 // 英字・カタカナの名前は、前後に同じ種類の文字が続くものを除く（「バキ」が「バキバキ」に当たらないように）
 const sameKind = (edge, next) => !!next && ((/[a-z0-9]/.test(edge) && /[a-z0-9]/.test(next)) || (KATA.test(edge) && KATA.test(next)));
 
-function contains(text, n) {
-  for (let i = text.indexOf(n); i >= 0; i = text.indexOf(n, i + 1)) {
-    if (!sameKind(n[0], text[i - 1]) && !sameKind(n[n.length - 1], text[i + n.length])) return true;
-  }
-  return false;
-}
+const boundedAt = (text, n, i) => !sameKind(n[0], text[i - 1]) && !sameKind(n[n.length - 1], text[i + n.length]);
 
-/**
- * 国内の出演者の名前に当たる動画かを返す関数。探せる名前がなければ null。
- * names: [表示名, ...別名]。shared(正規化した名前) が true の名前（別の人も使う名前）は使わない。
- * 短い表示名は、タグの完全一致か【名前】の形だけ。短い別名は使わない
- */
-export function nameMatcher(names, shared = () => false) {
-  const tags = new Set();
+// 1 人分の、探す語。tags はタグの完全一致に、words は本文中の検索に使う
+function nameTerms(names, shared) {
+  const tags = [];
   const words = [];
   const display = normName(names[0]);
   for (const n of new Set(names.map(normName))) {
-    if (n.length < 2 || shared(n)) continue;
+    if (n.length < 2 || GENERIC.test(n) || shared(n)) continue;
     const alias = n !== display;
     const ok = usable(n, alias);
     if (alias && !ok) continue;
-    tags.add(n);
+    tags.push(n);
     words.push(ok ? n : `【${n}】`);
   }
-  if (!tags.size) return null;
-  return (titles, videoTags = []) => videoTags.some((t) => tags.has(normName(t))) || titles.some((t) => {
-    const text = normName(t);
-    return words.some((w) => contains(text, w));
-  });
+  return { tags, words };
+}
+
+/**
+ * 国内の出演者たちの名前に当たる動画を調べる索引。entries: [{ id, names: [表示名, ...別名] }]。
+ * shared(正規化した名前) が true の名前（別の人も使う名前）は使わない。短い表示名は、タグの完全一致か【名前】の形だけ。短い別名は使わない。
+ * 返す関数は (タイトルの配列, タグの配列) -> 当たった id の Set。全員ぶんを 1 回の走査で調べる（語の先頭 2 文字で引く）
+ */
+export function nameIndex(entries, shared = () => false) {
+  const byTag = new Map();
+  const byHead = new Map();
+  const push = (map, k, v) => { const l = map.get(k); if (l) l.push(v); else map.set(k, [v]); };
+  for (const { id, names } of entries) {
+    const { tags, words } = nameTerms(names, shared);
+    for (const t of tags) push(byTag, t, id);
+    for (const w of words) push(byHead, w.slice(0, 2), { w, id });
+  }
+  return (titles, videoTags = []) => {
+    const out = new Set();
+    for (const t of videoTags) for (const id of byTag.get(normName(t)) || []) out.add(id);
+    for (const title of titles) {
+      const text = normName(title);
+      for (let i = 0; i + 1 < text.length; i++) {
+        const list = byHead.get(text.slice(i, i + 2));
+        if (!list) continue;
+        for (const { w, id } of list) if (text.startsWith(w, i) && boundedAt(text, w, i)) out.add(id);
+      }
+    }
+    return out;
+  };
+}
+
+/** 1 人分の nameIndex。当たるかを返す関数。探せる名前がなければ null */
+export function nameMatcher(names, shared = () => false) {
+  if (!nameTerms(names, shared).tags.length) return null;
+  const find = nameIndex([{ id: 1, names }], shared);
+  return (titles, videoTags) => find(titles, videoTags).size > 0;
 }
 
 /** 海外の動画に出ている人名の候補（正規化済み）。タイトルの人名らしい部分・タグ・照合した名前 */
