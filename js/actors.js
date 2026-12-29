@@ -49,6 +49,7 @@ export async function replaceOverseasActors(rows) {
 export async function initActors() {
   try {
     for (const r of await db.getAll('actors')) if (r && r.id) state.actors.set(r.id, r);
+    indexedAt = await db.kvGet('actorIndexAt', 0);
   } catch (e) {
     console.warn('出演者を読み込めませんでした', e);
   }
@@ -77,6 +78,8 @@ export const allActors = () => sorted;
 export const getActor = (id) => state.actors.get(+id) || null;
 
 let syncing = null;
+let indexedAt = 0; // 索引を最後まで取れた時刻（0 なら、まだ一度も取り終えていない）
+export const hasIndex = () => indexedAt > 0;
 
 /** 索引を取る（7 日に 1 回。保存済みがなければ必ず）。同時に 2 回走らない。進み具合は onProgress(取得済みの件数) */
 export function syncIndex({ force = false, onProgress } = {}) {
@@ -85,7 +88,7 @@ export function syncIndex({ force = false, onProgress } = {}) {
     const last = await db.kvGet('actorIndexAt', 0);
     if (!force && sorted.some((a) => !a.overseas) && Date.now() - last < INDEX_TTL) return false;
     const rows = [];
-    const first = !sorted.some((a) => !a.overseas); // はじめての取得は、取れた分から画面に出す
+    const first = !last; // はじめての取得（途中で切れた場合を含む）は、取れた分から画面に出す
     for (let page = 1, total = 1; page <= total; page++) {
       const { data, totalPages } = await wpGet(OTOKOKI, 'categories', {
         parent: ACTOR_ROOT, per_page: 100, page, orderby: 'count', order: 'desc', _fields: 'id,name,count,slug,link',
@@ -105,7 +108,8 @@ export function syncIndex({ force = false, onProgress } = {}) {
     await db.putAll('actors', merged);
     for (const r of merged) state.actors.set(r.id, r);
     resort();
-    await db.kvSet('actorIndexAt', Date.now());
+    indexedAt = Date.now();
+    await db.kvSet('actorIndexAt', indexedAt);
     emit('actors');
     return true;
   })().finally(() => { syncing = null; });

@@ -137,7 +137,11 @@ export function hide() {
   el.classList.remove('open');
   el.style.transform = '';
   el.style.borderRadius = '';
-  if (isDetail(el)) { minimize(el); return morphToMini(el, from); }
+  if (isDetail(el)) {
+    el.getAnimations?.().forEach((a) => a.cancel()); // 広がる途中で閉じたときの動きを、帯に持ち込まない
+    minimize(el);
+    return morphToMini(el, from);
+  }
   placeMini();
   // 閉じるアニメーションの後に中身を消す
   setTimeout(() => { if (!el.classList.contains('open') && !el.classList.contains('mini')) el.innerHTML = ''; }, 300);
@@ -224,6 +228,8 @@ export function expandMini() {
   const hero = el.querySelector('.hero');
   const from = hero?.getBoundingClientRect();
   el.getAnimations?.().forEach((a) => a.cancel());
+  hero?.getAnimations?.().forEach((a) => a.cancel()); // 縮む途中で押されたときも、帯の大きさを基準にする
+  el.style.transform = ''; // 上へ払った指に付いていた分を戻す
   mini = null;
   // 開いている別のシートがあれば閉じずに置き換える（戻る履歴は 1 つのまま）
   const cur = sheet();
@@ -263,6 +269,7 @@ function bindMiniGestures() {
   };
   let dy = 0;
   document.addEventListener('touchstart', (e) => {
+    if (sy != null) settle(); // 引いている最中に 2 本目の指が触れた
     sy = mini && mini.contains(e.target) ? e.touches[0].clientY : null;
     dy = 0;
   }, { passive: true });

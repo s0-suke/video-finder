@@ -6,9 +6,14 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.43.1';
+export const VERSION = '1.43.2';
 
 export const CHANGELOG = [
+  {
+    version: '1.43.2',
+    date: '2026-12-30',
+    items: ['小さなプレイヤーを素早く続けて操作したときに、位置や形が崩れることがあるのを直しました', '出演者の初回の取得が途中で切れても、次に開いたときに続きを取り直すようにしました。取得中に見ている位置も戻らなくなりました'],
+  },
   {
     version: '1.43.1',
     date: '2026-12-30',

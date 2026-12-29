@@ -12,8 +12,7 @@ import { on } from '../data.js';
 import { actorSummary } from '../actors-core.js';
 import {
   allActors, getActor, searchActors, enrich, videosOf, ageOf, isFavActor, toggleFavActor, photoOf,
-  localCountOf, isHeadshot, localCountsReady, refreshLocalCounts, syncIndex, loadTagList, actorsWithTag,
-} from '../actors.js';
+  localCountOf, isHeadshot, localCountsReady, refreshLocalCounts, syncIndex, loadTagList, actorsWithTag, hasIndex } from '../actors.js';
 import { openDetail } from './detail.js';
 import { bindSearch, cardHTML } from './feed.js';
 import { toggleFav } from '../favorites.js';
@@ -238,14 +237,19 @@ export function mountActorGrid(container) {
   on('data', () => { if (grid.offsetParent) refreshLocalCounts(); });
 
   return {
-    setRows(next, emptyText = '見つかりません') {
+    // keep: 出している枚数とスクロール位置を保つ（取得の途中で描き直すとき）
+    setRows(next, emptyText = '見つかりません', keep = false) {
       refreshLocalCounts();
+      const prev = keep ? shown : 0;
+      const y = window.scrollY;
       rows = next;
       shown = 0;
       grid.innerHTML = '';
       empty.classList.toggle('hidden', rows.length > 0);
       empty.innerHTML = emptyText;
       more();
+      while (shown < Math.min(prev, rows.length) && grid.offsetParent) more();
+      if (keep && window.scrollY !== y) window.scrollTo(0, y);
     },
     count: () => rows.length,
   };
@@ -292,7 +296,7 @@ function renderActorChips() {
   syncRegionToggles();
 }
 
-function renderActorList() {
+function renderActorList(keep = false) {
   dirty = false;
   sortedByCount = localCountsReady();
   const rows = computeActors();
@@ -302,7 +306,7 @@ function renderActorList() {
   $('#actors-meta').innerHTML = allActors().length ? `<span>${loadingTag ? '調べています…' : `${rows.length.toLocaleString()} 人`}</span>` : '';
   const noOverseas = activeRegion() === 'overseas' && !allActors().some((a) => a.overseas);
   actorsGrid.setRows(loadingTag ? [] : rows, noOverseas ? '海外の出演者はまだいません。設定の「海外の出演者（ThePornDB）」でトークンを入れると、照合した人がここに並びます'
-    : !allActors().length ? '' : af.mode === 'fav' ? 'お気に入りの出演者はまだいません。出演者の ♡ を押すと追加されます' : '見つかりません');
+    : !allActors().length ? '' : af.mode === 'fav' ? 'お気に入りの出演者はまだいません。出演者の ♡ を押すと追加されます' : '見つかりません', keep === true);
 }
 
 async function pickTag(id) {
@@ -354,7 +358,7 @@ function initActors() {
 /** タブを開いたとき（route から） */
 export function openActors() {
   if (!actorsGrid) initActors();
-  const empty = !allActors().some((a) => !a.overseas);
+  const empty = !hasIndex(); // まだ最後まで取れていない（途中で切れた一覧は、取り直して埋める）
   const note = $('#actors-note');
   note.classList.add('hidden');
   if (empty) {
@@ -366,10 +370,10 @@ export function openActors() {
       onProgress: (n) => {
         show(`出演者の一覧を取得しています… ${n.toLocaleString()} 人`);
         // 最初の 100 人が届いたらすぐ並べる。あとは時々描き直す
-        if (location.hash === '#actors' && pages++ % 10 === 0) renderActorList();
+        if (location.hash === '#actors' && pages++ % 10 === 0) renderActorList(true);
       },
     })
-      .then(() => { note.classList.add('hidden'); if (location.hash === '#actors') renderActorList(); })
+      .then(() => { note.classList.add('hidden'); if (location.hash === '#actors') renderActorList(true); })
       .catch(() => show('通信できませんでした。あとでもう一度開いてください'));
   } else {
     syncIndex().catch(() => {}); // 古ければ（7 日）裏で更新
