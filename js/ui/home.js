@@ -157,6 +157,7 @@ function showPill() {
 
 /** 引っ張って新着を確認して、結果を知らせる */
 async function refresh() {
+  if (!navigator.onLine) return toast('インターネットに接続されていません');
   if (crawl.running) return toast('収集中です');
   toast('新着を確認しています…');
   const before = new Set(state.videos.map((v) => v.key));

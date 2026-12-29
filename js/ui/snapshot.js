@@ -11,7 +11,7 @@ export function saveSnapshot(grid, meta, q) {
   if (q) return;
   const cards = [...grid.querySelectorAll('.card')].slice(0, COUNT);
   if (!cards.length) return clearSnapshot();
-  const html = cards.map((c) => c.outerHTML.replace(' loading="lazy"', '')).join('');
+  const html = cards.map((c) => c.outerHTML.replace(' loading="lazy" decoding="async"', '')).join('');
   try { localStorage.setItem(KEY, JSON.stringify({ html, count: meta.querySelector('span')?.textContent || '' })); } catch { /* 保存できなくても動く */ }
 }
 

@@ -21,7 +21,7 @@ export function cardHTML(v, i, { dateBy = 'post' } = {}) {
   const date = dateBy === 'release' ? (v.release ? `発売 ${shortDate(v.release)}${v.releaseSrc === 'estimate' ? '頃' : ''}` : '発売日不明') : shortDate(v.date);
   return `<button class="card" data-i="${i}" data-key="${esc(v.key)}">
     <div class="thumb">
-      ${v.thumb ? `<img src="${esc(v.thumb)}"${fadeClass(v.thumb)} loading="lazy" referrerpolicy="no-referrer" alt="">` : `<div class="ph">${esc(v.studio || v.title.slice(0, 12))}</div>`}
+      ${v.thumb ? `<img src="${esc(v.thumb)}"${fadeClass(v.thumb)} loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="">` : `<div class="ph">${esc(v.studio || v.title.slice(0, 12))}</div>`}
       ${v.code ? `<span class="badge code">${esc(v.code)}</span>` : ''}
       ${isNew(v) ? '<span class="badge new">NEW</span>' : ''}
       ${viewedAt(v.key) ? '<span class="watched">視聴済み</span>' : ''}

@@ -106,7 +106,7 @@ export const actorIdFromHash = () => {
 
 export const photoHTML = (a) => {
   const photo = photoOf(a);
-  return photo ? `<img${isHeadshot(a) || wasLoaded(photo) ? ` class="${isHeadshot(a) ? 'headshot' : ''}${wasLoaded(photo) ? ' ld' : ''}"` : ''} src="${esc(photo)}" loading="lazy" referrerpolicy="no-referrer" alt="">` : `<span class="av-ph">${esc(initial(a))}</span>`;
+  return photo ? `<img${isHeadshot(a) || wasLoaded(photo) ? ` class="${isHeadshot(a) ? 'headshot' : ''}${wasLoaded(photo) ? ' ld' : ''}"` : ''} src="${esc(photo)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="">` : `<span class="av-ph">${esc(initial(a))}</span>`;
 };
 
 const heartHTML = (a) => {

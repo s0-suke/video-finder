@@ -18,7 +18,7 @@ let current = null; // いま開いている詳細の描き直し（出演者の
 on('actors', () => { if (current && current.isLive()) current.render(); });
 
 const card = (v) => `<button class="rel" data-related="${esc(v.key)}">
-  <div class="thumb">${v.thumb ? `<img src="${esc(v.thumb)}" loading="lazy" referrerpolicy="no-referrer" alt="">` : `<div class="ph">${esc(v.studio || '')}</div>`}</div>
+  <div class="thumb">${v.thumb ? `<img src="${esc(v.thumb)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="">` : `<div class="ph">${esc(v.studio || '')}</div>`}</div>
   <div class="title">${esc(v.title)}</div>
 </button>`;
 

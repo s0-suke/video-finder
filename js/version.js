@@ -6,9 +6,14 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.43.2';
+export const VERSION = '1.43.3';
 
 export const CHANGELOG = [
+  {
+    version: '1.43.3',
+    date: '2026-12-30',
+    items: ['通信がないときに「新着はありません」と出ていたのを直し、通信が戻ったら自動で取りに行くようにしました', '画像の読み込みで一覧のスクロールが引っかかりにくくなりました'],
+  },
   {
     version: '1.43.2',
     date: '2026-12-30',

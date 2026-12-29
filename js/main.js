@@ -184,6 +184,7 @@ async function boot() {
     return maybeAutoCollect().then(() => collectRelease()).then(() => repairCodes());
   };
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') auto(); });
+  addEventListener('online', () => auto()); // 通信が戻ったら、止まっていた分を取りに行く
   setInterval(auto, 60 * 1000);
   auto();
 }
