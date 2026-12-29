@@ -263,7 +263,12 @@ export function rebuild() {
 }
 
 const SLICE_MS = 12;
-const nextTask = () => new Promise((res) => setTimeout(res, 0));
+// setTimeout(0) は続けて呼ぶと 4ms 以上に延ばされ、区切るたびに待ちが積もるので、MessageChannel で譲る
+const nextTask = () => new Promise((res) => {
+  const c = new MessageChannel();
+  c.port1.onmessage = () => { c.port1.close(); res(); };
+  c.port2.postMessage(0);
+});
 export async function rebuildAsync() {
   const g = build();
   for (;;) {

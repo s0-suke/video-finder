@@ -6,9 +6,14 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.47.0';
+export const VERSION = '1.47.1';
 
 export const CHANGELOG = [
+  {
+    version: '1.47.1',
+    date: '2026-12-30',
+    items: ['起動してから一覧が使えるようになるまでの時間を少し短くしました'],
+  },
   {
     version: '1.47.0',
     date: '2026-12-30',
