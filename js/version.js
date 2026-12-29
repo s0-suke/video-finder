@@ -6,9 +6,17 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.34.0';
+export const VERSION = '1.35.0';
 
 export const CHANGELOG = [
+  {
+    version: '1.35.0',
+    date: '2026-12-30',
+    items: [
+      '1.34.0 でサムネイルや写真が表示されなくなった不具合を直しました',
+      '動画や出演者を長押しすると、開かずに再生・お気に入り・出演者やスタジオへの移動を選べるようになりました',
+    ],
+  },
   {
     version: '1.34.0',
     date: '2026-12-30',

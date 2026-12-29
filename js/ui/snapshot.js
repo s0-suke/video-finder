@@ -10,7 +10,7 @@ const COUNT = 8;
 export function saveSnapshot(grid, meta, q) {
   if (q) return;
   const cards = [...grid.querySelectorAll('.card')].slice(0, COUNT);
-  if (!cards.length) return;
+  if (!cards.length) return clearSnapshot();
   const html = cards.map((c) => c.outerHTML.replace(' loading="lazy"', '')).join('');
   try { localStorage.setItem(KEY, JSON.stringify({ html, count: meta.querySelector('span')?.textContent || '' })); } catch { /* 保存できなくても動く */ }
 }
@@ -28,4 +28,8 @@ export function showSnapshot() {
   const meta = document.querySelector('#home-meta');
   if (snap.count) { const s = document.createElement('span'); s.textContent = snap.count; meta.replaceChildren(s); }
   view.classList.remove('hidden');
+}
+
+export function clearSnapshot() {
+  try { localStorage.removeItem(KEY); } catch { /* 無視 */ }
 }

@@ -25,6 +25,7 @@ import { openFavs, favSegment } from './ui/favs.js';
 import { openActors, renderActorPage, initActorPage, actorIdFromHash, actorBack, actorFrom, underActor, dropSnapshots, takePush } from './ui/actors.js';
 import { slideIn, slideOut, settle } from './ui/nav.js';
 import { showSnapshot } from './ui/snapshot.js';
+import { initPeek } from './ui/peek.js';
 
 // 開いているページだけを表示する。ページは URL のハッシュで決まる（ui/tabbar.js の pageOf）
 const PAGES = { home: '#view-home', actors: '#view-actors', history: '#view-history', favs: '#view-favs', actor: '#view-actor', settings: '#view-settings' };
@@ -70,6 +71,12 @@ function route() {
   // （下のページは作り直さない。作り直すと、見ていた位置や読み込んだ分が失われる）
   const back = from === 'actor' && page === underPage;
   if (!back) showPage(page);
+  else if (page !== 'settings') {
+    // 出演者のページを見ているあいだの変化（視聴履歴・お気に入りなど）があれば作り直し、見ていた位置に戻す
+    const y = window.scrollY;
+    showPage(page);
+    if (window.scrollY !== y) restoreScroll(y);
+  }
   if (from === 'actor') {
     dropSnapshots();
     const close = () => { layer.classList.add('hidden'); settle(layer, $(PAGES[page])); };
@@ -126,6 +133,7 @@ async function boot() {
 
   version.init();
   initSheet();
+  initPeek();
   initSettings();
   initTabbar();
   initRegion();

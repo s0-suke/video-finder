@@ -5,6 +5,7 @@
 // - 通信量を抑えるため本文は取らない（本文は詳細を開いたときに source.js が取る）
 
 import * as db from './db.js';
+import { clearSnapshot } from './ui/snapshot.js';
 import { state, emit, rebuild, rebuildAsync, saveSite, forgetPost, DEFAULT_SITES } from './data.js';
 import { wpGet } from './wp.js';
 import { videoFileNumbers, videoFileUrl, parseVideoSitemap } from './sitemap.js';
@@ -402,6 +403,7 @@ export async function wipeData() {
   crawl.generation++;
   await db.clear('posts');
   await db.clear('terms');
+  clearSnapshot(); // 次の起動で、消した動画を出さない
   state.posts.clear();
   termCache.clear();
   for (const s of state.sites) {

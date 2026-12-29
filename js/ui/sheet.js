@@ -159,14 +159,16 @@ function bindMiniGestures() {
 // 下スワイプで閉じる（指に合わせてシートを下げ、背景も明るくする。引いた量か、払う速さで閉じる）
 // 上のつまみ（grabber）の辺りは、中をスクロールしていても引いて閉じられる
 function bindSheetGestures(el) {
-  let startY = null, dy = 0, samples = [];
+  let startY = null, startX = 0, decided = false, dy = 0, samples = [];
   const backdrop = $('#backdrop');
   const release = () => { el.style.transition = ''; backdrop.style.transition = ''; backdrop.style.opacity = ''; };
   el.addEventListener('touchstart', (e) => {
     const t = e.touches[0];
     const grab = t.clientY - el.getBoundingClientRect().top < 36;
-    startY = (grab || el.scrollTop <= 0) && !e.target.closest('.related, .tags, .dt-carousel, input, select') ? t.clientY : null;
+    startY = (grab || el.scrollTop <= 0) && !e.target.closest('.related, .tags, .cast-row, .perf-row, .dt-carousel, input, select') ? t.clientY : null;
     dy = 0;
+    startX = t.clientX;
+    decided = false;
     samples = [{ y: t.clientY, t: e.timeStamp }];
     el.dataset.grab = grab ? '1' : '';
   }, { passive: true });
@@ -174,6 +176,14 @@ function bindSheetGestures(el) {
     if (startY == null || !el.classList.contains('open')) return;
     const y = e.touches[0].clientY;
     dy = y - startY;
+    if (!decided) {
+      // 動き始めの向きで決める。横向きなら、前後の動画へのスワイプや横スクロールに任せる
+      const dx = e.touches[0].clientX - startX;
+      if (Math.hypot(dx, dy) > 8) {
+        if (Math.abs(dx) > Math.abs(dy)) { startY = null; dy = 0; return; }
+        decided = true;
+      }
+    }
     if (dy <= 0 || (el.scrollTop > 0 && !el.dataset.grab)) { dy = 0; el.style.transform = ''; release(); return; }
     if (e.cancelable) e.preventDefault(); // 引いている間は、中身をゴムのようにスクロールさせない
     samples.push({ y, t: e.timeStamp });

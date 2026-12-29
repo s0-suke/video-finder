@@ -52,6 +52,39 @@ export async function runSelftest() {
   $('#home-chips [data-all]').click();
   await until(() => cards('#home-grid') > 0, 10000);
 
+  await check('長押し（右クリック）でメニューが出て、お気に入りを付け外しできる', async () => {
+    location.hash = '#home';
+    const find = () => [...document.querySelectorAll('#home-grid:not(.stale) .card')].find((c) => c.getClientRects().length);
+    assert(await until(find, 3000), '動画のカードがない');
+    const card = find();
+    const heart = () => card.querySelector('[data-qfav]').getAttribute('aria-pressed');
+    const before = heart();
+    const pick = async () => {
+      card.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+      assert(await until(() => document.querySelector('.peek'), 1000), 'メニューが出ない');
+      await wait(400);
+      const b = [...document.querySelectorAll('.peek button')].find((x) => /お気に入り(に追加|から外す)/.test(x.textContent));
+      assert(b, 'お気に入りの項目がない');
+      b.click();
+    };
+    await pick();
+    assert(await until(() => heart() !== before, 2000), 'お気に入りが切り替わらない');
+    await pick();
+    assert(await until(() => heart() === before, 2000), 'お気に入りが元に戻らない');
+    assert(await until(() => !document.querySelector('.peek'), 1000), 'メニューが閉じない');
+  });
+
+  await check('読み込めた画像は透明のまま残らない', async () => {
+    const box = document.createElement('div');
+    box.className = 'thumb';
+    box.style.cssText = 'position:fixed;left:0;top:0;width:40px;height:40px';
+    box.innerHTML = '<img src="data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACwAAAAAAQABAAACAkQBADs=" alt="">';
+    document.body.appendChild(box);
+    try {
+      assert(await until(() => getComputedStyle(box.firstChild).opacity === '1', 2000), '画像が表示されない');
+    } finally { box.remove(); }
+  });
+
   await check('端末の保存: 接続が閉じられても開き直して読み書きできる', async () => {
     db.dropConnection();
     await db.kvSet('selftest', 1);

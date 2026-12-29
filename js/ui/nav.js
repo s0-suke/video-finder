@@ -74,6 +74,7 @@ export function bindSwipeBack(layer, { getUnder, onBack }) {
     ]).then(() => settle(layer, under));
   };
   layer.addEventListener('touchstart', (e) => {
+    if (locked && e.touches.length > 1) return cancel(); // 引いている途中で 2 本目の指が触れたら、元へ戻す
     start = null; locked = false; dx = 0;
     if (e.touches.length !== 1) return;
     start = { x: e.touches[0].clientX, y: e.touches[0].clientY };

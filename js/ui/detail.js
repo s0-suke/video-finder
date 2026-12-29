@@ -275,6 +275,7 @@ export function openDetail(video, opts = {}) {
           main.disabled = false;
           main.textContent = '▶ 再生';
           main.dataset.embed = mainUrl;
+          if (opts.autoplay && main.isConnected) play(mainUrl);
         }
       })
       .catch(() => { slot.innerHTML = '<span class="note">プレイヤーを取得できません</span>'; });

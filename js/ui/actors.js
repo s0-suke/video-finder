@@ -436,7 +436,9 @@ export function initActorPage({ onBack }) {
     if (leaving) return;
     leaving = true;
     const under = underActor();
+    const hash = location.hash;
     await slideOut(layer(), under, from);
+    if (location.hash !== hash) { leaving = false; return; } // 出ていくあいだにタブが押された
     const prev = trail[trail.length - 1];
     restoreTop = prev ? prev.top : 0;
     onBack(); // ここで route が前のページを出す

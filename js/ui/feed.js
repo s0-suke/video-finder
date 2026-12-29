@@ -19,7 +19,7 @@ const PAGE = 40;
 export function cardHTML(v, i, { dateBy = 'post' } = {}) {
   const fav = isFav(v.key);
   const date = dateBy === 'release' ? (v.release ? `発売 ${shortDate(v.release)}${v.releaseSrc === 'estimate' ? '頃' : ''}` : '発売日不明') : shortDate(v.date);
-  return `<button class="card" data-i="${i}">
+  return `<button class="card" data-i="${i}" data-key="${esc(v.key)}">
     <div class="thumb">
       ${v.thumb ? `<img src="${esc(v.thumb)}" loading="lazy" referrerpolicy="no-referrer" alt="">` : `<div class="ph">${esc(v.studio || v.title.slice(0, 12))}</div>`}
       ${v.code ? `<span class="badge code">${esc(v.code)}</span>` : ''}

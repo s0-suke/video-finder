@@ -54,5 +54,11 @@ export function debounce(fn, ms = 600) {
 
 /** サムネイル・写真は、読み込めたらふわっと出す（css の .ld）。一度だけ呼ぶ */
 export function initImageFade() {
-  addEventListener('load', (e) => { if (e.target && e.target.tagName === 'IMG') e.target.classList.add('ld'); }, true);
+  // img の load は window まで届かないので、document で受ける
+  document.addEventListener('load', (e) => { if (e.target && e.target.tagName === 'IMG') e.target.classList.add('ld'); }, true);
+}
+
+/** 手応えを返す（iPhone アプリ版だけ。Safari には振動の仕組みがないので何もしない） */
+export function haptic(style = 'medium') {
+  try { window.webkit.messageHandlers.vf.postMessage({ type: 'haptic', style }); } catch { /* アプリ版でなければ何もしない */ }
 }
