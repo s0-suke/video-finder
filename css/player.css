@@ -38,6 +38,7 @@
 /* ---- ミニプレイヤー（再生中の詳細を閉じると、タブバーの上に縮めて再生を続ける） ---- */
 .sheet.mini {
   /* bottom は sheet.js がタブバーの高さを測って入れる */
+  touch-action: none; /* 上下に払う指で、後ろの一覧を動かさない */
   top: auto; left: 8px; right: 8px; z-index: 15; height: 64px; max-height: none;
   display: flex; flex-direction: row; align-items: center; gap: 0; padding: 0; overflow: hidden;
   border-radius: 16px; border: 1px solid rgba(255,255,255,.08);

@@ -385,7 +385,20 @@ export async function runSelftest() {
     assert(!miniPlayer() && $('#sheet').dataset.key === a.key, '大きく表示されない');
     closeSheet();
     await wait(600);
-    closeMini();
+    assert(miniPlayer(), '閉じてもミニプレイヤーが残らない');
+    if (window.TouchEvent && window.Touch) { // 下へ払うと、指に付いて下がって終了する
+      const bar = miniPlayer();
+      const touch = (type, y) => {
+        const t = new Touch({ identifier: 1, target: bar, clientX: 100, clientY: y });
+        bar.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches: type === 'touchend' ? [] : [t], changedTouches: [t] }));
+      };
+      touch('touchstart', 700);
+      touch('touchmove', 730);
+      assert(bar.style.transform.includes('30px'), '指に付いて動かない');
+      touch('touchend', 770);
+      await wait(400);
+      assert(!miniPlayer(), '下へ払っても終了しない');
+    } else closeMini();
     assert(!isSheetOpen(), 'シートが開いたまま');
     await tab('actors');
   });

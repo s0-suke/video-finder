@@ -6,9 +6,14 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.42.3';
+export const VERSION = '1.43.0';
 
 export const CHANGELOG = [
+  {
+    version: '1.43.0',
+    date: '2026-12-30',
+    items: ['小さなプレイヤーが指に付いて動くようにしました（下へ払うと終了、上へ払うと大きく表示）', '小さなプレイヤーを大きくするとき、映像の位置から画面いっぱいに広がるようにしました'],
+  },
   {
     version: '1.42.3',
     date: '2026-12-30',

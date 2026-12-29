@@ -220,6 +220,10 @@ export function closeMini() {
 export function expandMini() {
   if (!mini) return;
   const el = mini;
+  // 帯の映像の位置から、全体表示へ広げる
+  const hero = el.querySelector('.hero');
+  const from = hero?.getBoundingClientRect();
+  el.getAnimations?.().forEach((a) => a.cancel());
   mini = null;
   // 開いている別のシートがあれば閉じずに置き換える（戻る履歴は 1 つのまま）
   const cur = sheet();
@@ -230,10 +234,15 @@ export function expandMini() {
   el.classList.remove('mini', 'over');
   el.style.bottom = '';
   el.style.transition = '';
+  el.style.animation = '';
+  el.style.opacity = '';
   el.id = 'sheet';
   document.body.classList.remove('has-mini');
   if (typeof el.__restore === 'function') el.__restore();
+  const zoom = from && el.classList.contains('tall') && canZoom(el) && innerWidth < 720;
+  if (zoom) el.style.transition = 'none';
   if (wasOpen) el.classList.add('open'); else show(el);
+  if (zoom) zoomIn(el, from, hero).then(() => { if (!el.classList.contains('closing')) el.style.transition = ''; });
   emit('mini');
 }
 
@@ -245,16 +254,41 @@ function bindMiniGestures() {
     if (e.target.closest('.mini-close')) return closeMini();
     if (e.target.closest('.mini-info, .hero')) return expandMini(); // 映像を押しても大きくする
   });
+  // 帯は指に付いて動く。下へは薄れながら下がり、上へは少しだけ持ち上がる
+  const settle = () => {
+    if (!mini) return;
+    mini.style.transition = 'transform .25s cubic-bezier(.32,.72,0,1), opacity .25s';
+    mini.style.transform = '';
+    mini.style.opacity = '';
+  };
+  let dy = 0;
   document.addEventListener('touchstart', (e) => {
     sy = mini && mini.contains(e.target) ? e.touches[0].clientY : null;
+    dy = 0;
+  }, { passive: true });
+  document.addEventListener('touchmove', (e) => {
+    if (sy == null || !mini) return;
+    dy = e.touches[0].clientY - sy;
+    if (Math.abs(dy) < 4) return;
+    mini.style.animation = 'none';
+    mini.style.transition = 'none';
+    mini.style.transform = `translateY(${dy > 0 ? dy : dy * 0.35}px)`;
+    mini.style.opacity = dy > 0 ? String(Math.max(0.3, 1 - dy / 140)) : '';
   }, { passive: true });
   document.addEventListener('touchend', (e) => {
     if (sy == null || !mini) return;
-    const dy = e.changedTouches[0].clientY - sy;
+    dy = e.changedTouches[0].clientY - sy;
     sy = null;
-    if (dy > 40) closeMini(); // 下へ払うと終了
-    else if (dy < -30) expandMini(); // 上へ払うと大きく表示
+    if (dy > 40) { // 下へ払うと終了
+      const el = mini;
+      el.style.transition = 'transform .18s ease-in, opacity .18s ease-in';
+      el.style.transform = 'translateY(100px)';
+      el.style.opacity = '0';
+      setTimeout(() => { if (mini === el) closeMini(); }, 180);
+    } else if (dy < -30) expandMini(); // 上へ払うと大きく表示
+    else settle();
   });
+  document.addEventListener('touchcancel', () => { sy = null; settle(); });
   addEventListener('resize', placeMini);
 }
 
