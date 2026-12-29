@@ -6,9 +6,14 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.42.2';
+export const VERSION = '1.42.3';
 
 export const CHANGELOG = [
+  {
+    version: '1.42.3',
+    date: '2026-12-30',
+    items: ['再生中の詳細を小さく縮めるときに、後ろの一覧が透けて重なって見えないようにしました'],
+  },
   {
     version: '1.42.2',
     date: '2026-12-30',

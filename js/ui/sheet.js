@@ -170,9 +170,12 @@ function morphToMini(el, from) {
   const box = (r) => ({ left: `${r.left}px`, right: `${innerWidth - r.right}px`, bottom: `${innerHeight - r.bottom}px`, height: `${r.height}px` });
   const timing = { duration: 320, easing: 'cubic-bezier(.32,.72,0,1)' };
   el.animate([box(from), box(to)], timing);
+  // 縮んでいる間は、後ろの一覧が透けて重ならないように下地を塗っておく
+  const solid = getComputedStyle(document.body).backgroundColor;
+  el.animate([{ backgroundColor: solid }, { backgroundColor: solid, offset: 0.7 }, { backgroundColor: getComputedStyle(el).backgroundColor }], timing);
   const hero = el.querySelector('.hero');
   hero.animate([{ width: `${from.width}px`, height: `${from.height}px` }, { width: `${hero.offsetWidth}px`, height: `${hero.offsetHeight}px` }], timing);
-  el.querySelector('.mini-bar')?.animate([{ opacity: 0 }, { opacity: 0, offset: 0.4 }, { opacity: 1 }], timing);
+  el.querySelector('.mini-bar')?.animate([{ opacity: 0 }, { opacity: 0, offset: 0.65 }, { opacity: 1 }], timing);
 }
 
 function minimize(el) {
