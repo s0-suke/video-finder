@@ -6,9 +6,14 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.47.3';
+export const VERSION = '1.47.4';
 
 export const CHANGELOG = [
+  {
+    version: '1.47.4',
+    date: '2026-12-30',
+    items: ['起動するときの読み込みをまとめて行い、開くまでを速くしました'],
+  },
   {
     version: '1.47.3',
     date: '2026-12-30',

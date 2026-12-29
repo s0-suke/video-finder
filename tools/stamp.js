@@ -18,10 +18,24 @@ const walk = (dir) => readdirSync(join(root, dir)).flatMap((f) => {
 
 export const hashOf = (file) => createHash('sha1').update(readFileSync(join(root, file))).digest('hex').slice(0, 8);
 
+// main.js から静的な import でたどれるファイル（起動に要るもの）。ブラウザは import を読むまで次を取りに行けず、
+// 段数ぶんの往復がかかるので、modulepreload で最初にまとめて取りに行かせる
+function startupModules() {
+  const seen = new Set(['js/main.js']);
+  for (const file of seen) {
+    for (const m of readFileSync(join(root, file), 'utf8').matchAll(/^(?:import|export)\s[^'"]*?from\s+['"](\.[^'"]+)['"]|^import\s+['"](\.[^'"]+)['"]/gm)) {
+      seen.add(join(dirname(file), m[1] || m[2]).replaceAll('\\', '/'));
+    }
+  }
+  seen.delete('js/main.js');
+  return [...seen].sort();
+}
+
 export function expectedIndex(html) {
   const js = walk('js').filter((f) => f.endsWith('.js')).sort();
   const map = { imports: Object.fromEntries(js.map((f) => [`./${f}`, `./${f}?v=${hashOf(f)}`])) };
-  const block = `<!-- stamp:importmap -->\n<script type="importmap">\n${JSON.stringify(map, null, 2)}\n</script>\n<!-- /stamp:importmap -->`;
+  const preload = startupModules().map((f) => `<link rel="modulepreload" href="${f}?v=${hashOf(f)}">`).join('\n');
+  const block = `<!-- stamp:importmap -->\n<script type="importmap">\n${JSON.stringify(map, null, 2)}\n</script>\n${preload}\n<!-- /stamp:importmap -->`;
   let out = html.replace(/<!-- stamp:importmap -->[\s\S]*?<!-- \/stamp:importmap -->/, block);
   out = out.replace(/(href|src)="((?:css|js)\/[^"?]+)(?:\?v=[0-9a-f]+)?"/g, (_, attr, path) => `${attr}="${path}?v=${hashOf(path)}"`);
   return out;
