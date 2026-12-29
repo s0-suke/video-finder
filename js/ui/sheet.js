@@ -121,6 +121,8 @@ export function hide() {
   if (!isSheetOpen()) return;
   const el = sheet();
   closing = false;
+  // 再生中なら、いま映像がある位置（指で引いた位置）から、下の帯へ縮める
+  const from = isDetail(el) && isPlaying(el) ? el.querySelector('.hero').getBoundingClientRect() : null;
   // 画面の切り替え（ディープリンクなど）でシートを履歴を戻さずに閉じたとき、残ったシートの印を外す（次のシートの戻る操作が空振りしないように）
   if (history.state && history.state.sheet) history.replaceState({ ...history.state, sheet: false }, '');
   const backdrop = $('#backdrop');
@@ -135,7 +137,7 @@ export function hide() {
   el.classList.remove('open');
   el.style.transform = '';
   el.style.borderRadius = '';
-  if (isDetail(el)) return minimize(el);
+  if (isDetail(el)) { minimize(el); return morphToMini(el, from); }
   placeMini();
   // 閉じるアニメーションの後に中身を消す
   setTimeout(() => { if (!el.classList.contains('open') && !el.classList.contains('mini')) el.innerHTML = ''; }, 300);
@@ -157,6 +159,20 @@ export function afterClose(fn) {
 }
 
 // ---- ミニプレイヤー ----
+
+// 映像が from の位置から縮んで帯に収まる動き。iframe は大きさが変わるだけで、読み込み直しにはならない
+function morphToMini(el, from) {
+  if (!from || !el.animate || innerWidth >= 720 || from.top > innerHeight - 100) return;
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  el.style.animation = 'none';
+  const to = el.getBoundingClientRect();
+  const box = (r) => ({ left: `${r.left}px`, right: `${innerWidth - r.right}px`, bottom: `${innerHeight - r.bottom}px`, height: `${r.height}px` });
+  const timing = { duration: 320, easing: 'cubic-bezier(.32,.72,0,1)' };
+  el.animate([box(from), box(to)], timing);
+  const hero = el.querySelector('.hero');
+  hero.animate([{ width: `${from.width}px`, height: `${from.height}px` }, { width: `${hero.offsetWidth}px`, height: `${hero.offsetHeight}px` }], timing);
+  el.querySelector('.mini-bar')?.animate([{ opacity: 0 }, { opacity: 0, offset: 0.4 }, { opacity: 1 }], timing);
+}
 
 function minimize(el) {
   if (mini) closeMini();

@@ -6,9 +6,14 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.40.0';
+export const VERSION = '1.41.0';
 
 export const CHANGELOG = [
+  {
+    version: '1.41.0',
+    date: '2026-12-30',
+    items: ['再生中の詳細を閉じると、映像がそのまま縮んで下の小さなプレイヤーになる動きにしました'],
+  },
   {
     version: '1.40.0',
     date: '2026-12-30',
