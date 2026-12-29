@@ -10,6 +10,7 @@ import { allActors, getActor, isFavActor, toggleFavActor, videosOf } from './act
 import * as db from './db.js';
 import { filters } from './ui/home.js';
 import { rememberTap, takeTap } from './ui/snapshot.js';
+import { openDetail } from './ui/detail.js';
 import { recentKeys } from './history.js';
 import { isFav, toggleFav } from './favorites.js';
 import { isSheetOpen, miniPlayer, closeSheet, closeMini } from './ui/sheet.js';
@@ -363,6 +364,30 @@ export async function runSelftest() {
     assert(grid.firstChild.classList.contains('pending'), '押した印が付かない');
     assert(takeTap() === 'x1', 'key を覚えていない');
     assert(takeTap() === null, '二度返した');
+  });
+
+  await check('ミニプレイヤー: 再生中に別の動画を開いても流れ続け、映像を押すと大きくなる', async () => {
+    await tab('home');
+    window.scrollTo(0, 0);
+    await wait(300);
+    const [a, b] = state.videos;
+    openDetail(a);
+    await wait(600);
+    const frame = document.createElement('iframe'); // 再生中のまね
+    $('#sheet .hero').replaceChildren(frame);
+    openDetail(b);
+    await wait(600);
+    assert(miniPlayer() && miniPlayer().contains(frame), 'ミニプレイヤーに残っていない');
+    assert(isSheetOpen() && $('#sheet').dataset.key === b.key, '次の詳細が開いていない');
+    assert(miniPlayer().classList.contains('over'), 'シートの上に出ていない');
+    miniPlayer().querySelector('.hero').click();
+    await wait(600);
+    assert(!miniPlayer() && $('#sheet').dataset.key === a.key, '大きく表示されない');
+    closeSheet();
+    await wait(600);
+    closeMini();
+    assert(!isSheetOpen(), 'シートが開いたまま');
+    await tab('actors');
   });
 
   await check('出演者: ♥ でお気に入りに付け外しでき、詳細ページを開ける', async () => {

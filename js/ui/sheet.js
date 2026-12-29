@@ -18,6 +18,17 @@ let mini = null; // 縮めて再生を続けているシートの要素
 export const isSheetOpen = () => sheet().classList.contains('open');
 export const miniPlayer = () => mini;
 
+/** 再生中の詳細が開いていれば、ミニプレイヤーに回して再生を続ける（このあと別の動画の詳細を開くとき）。戻る履歴はそのまま */
+export function minimizePlaying() {
+  const el = sheet();
+  if (!isSheetOpen() || !isDetail(el) || !isPlaying(el)) return;
+  el.classList.remove('open');
+  el.style.transform = '';
+  minimize(el);
+  sheet().classList.add('open'); // 開いたままの扱いにして、次の中身を入れる
+  placeMini();
+}
+
 // tall: 高さを一定（ほぼ全画面）にする。中身が変わってもボタンの位置が動かないように
 export function openSheet(content, { onClose: cb, tall = false } = {}) {
   const el = sheet();
@@ -99,6 +110,7 @@ function show(el) {
   el.classList.add('open');
   $('#backdrop').classList.add('open');
   document.body.style.overflow = 'hidden';
+  placeMini();
 }
 
 // 動画の詳細のシートは、再生の有無に関わらず、閉じずにミニプレイヤー（タブバーの上の小さな帯）にする。絞り込みなどのシートは、そのまま閉じる
@@ -118,12 +130,13 @@ export function hide() {
   document.body.style.overflow = '';
   if (onClose) { onClose(); onClose = null; }
   emit('sheetclose');
-  if (isDetail(el) && !isPlaying(el)) return shrink(el);
+  if (isDetail(el) && !isPlaying(el)) { placeMini(); return shrink(el); }
   dropNext = false;
   el.classList.remove('open');
   el.style.transform = '';
   el.style.borderRadius = '';
   if (isDetail(el)) return minimize(el);
+  placeMini();
   // 閉じるアニメーションの後に中身を消す
   setTimeout(() => { if (!el.classList.contains('open') && !el.classList.contains('mini')) el.innerHTML = ''; }, 300);
 }
@@ -167,10 +180,13 @@ function minimize(el) {
   emit('mini');
 }
 
-// タブバーのすぐ上に置く（タブバーの高さは端末の安全領域で変わるので実測する）
+// タブバーのすぐ上に置く（タブバーの高さは端末の安全領域で変わるので実測する）。
+// 詳細などのシートが開いているあいだは、その上に画面の下端へ置く（流れている動画が隠れないように）
 function placeMini() {
   if (!mini) return;
-  mini.style.bottom = `${Math.round($('#dock').getBoundingClientRect().height) + 6}px`;
+  const over = isSheetOpen();
+  mini.classList.toggle('over', over);
+  mini.style.bottom = over ? 'calc(var(--safe-bottom) + 8px)' : `${Math.round($('#dock').getBoundingClientRect().height) + 6}px`;
 }
 
 export function closeMini() {
@@ -191,7 +207,7 @@ export function expandMini() {
   if (wasOpen && onClose) { onClose(); onClose = null; }
   cur.remove();
   el.querySelector('.mini-bar')?.remove();
-  el.classList.remove('mini');
+  el.classList.remove('mini', 'over');
   el.style.bottom = '';
   el.id = 'sheet';
   document.body.classList.remove('has-mini');
@@ -206,7 +222,7 @@ function bindMiniGestures() {
   document.addEventListener('click', (e) => {
     if (!mini || !mini.contains(e.target)) return;
     if (e.target.closest('.mini-close')) return closeMini();
-    if (e.target.closest('.mini-info')) return expandMini();
+    if (e.target.closest('.mini-info, .hero')) return expandMini(); // 映像を押しても大きくする
   });
   document.addEventListener('touchstart', (e) => {
     sy = mini && mini.contains(e.target) ? e.touches[0].clientY : null;

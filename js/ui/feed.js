@@ -24,9 +24,9 @@ export function cardHTML(v, i, { dateBy = 'post' } = {}) {
       ${v.thumb ? `<img src="${esc(v.thumb)}"${fadeClass(v.thumb)} loading="lazy" referrerpolicy="no-referrer" alt="">` : `<div class="ph">${esc(v.studio || v.title.slice(0, 12))}</div>`}
       ${v.code ? `<span class="badge code">${esc(v.code)}</span>` : ''}
       ${isNew(v) ? '<span class="badge new">NEW</span>' : ''}
+      ${viewedAt(v.key) ? '<span class="watched">視聴済み</span>' : ''}
       <span class="qfav${fav ? ' on' : ''}" role="button" aria-label="お気に入り" aria-pressed="${fav}" data-qfav="${esc(v.key)}">${fav ? '♥' : '♡'}</span>
     </div>
-    ${viewedAt(v.key) ? '<span class="watched">視聴済み</span>' : ''}
     <div class="title">${esc(v.title)}</div>
     <div class="sub">${esc(date)}${v.studio ? ' · ' + esc(v.studio) : ''}</div>
   </button>`;
@@ -112,6 +112,8 @@ export function bindSearch(input, clear, onQuery) {
   input.addEventListener('compositionend', () => { composing = false; fire(); });
   input.addEventListener('input', () => { sync(); if (!composing) fire(); });
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); input.blur(); } });
+  // 結果を指で送り始めたら、キーボードをしまう（変換中はそのまま）
+  addEventListener('touchmove', (e) => { if (!composing && document.activeElement === input && e.target !== input) input.blur(); }, { passive: true });
   clear.onclick = () => { input.value = ''; sync(); onQuery(''); input.focus(); };
   sync();
   return {

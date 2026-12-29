@@ -7,7 +7,7 @@
 // - カードと詳細の本数は、手元の動画の本数（actors.js の localCountOf / videosOf）
 // - お気に入りは actors.js の isFavActor / toggleFavActor。♥ を押すと全部の画面の ♥ が合う（'favactors' イベント）
 
-import { $, esc, toast, wasLoaded } from '../util.js';
+import { $, esc, toast, wasLoaded, setChips } from '../util.js';
 import { on } from '../data.js';
 import { actorSummary } from '../actors-core.js';
 import {
@@ -281,13 +281,12 @@ function computeActors() {
 function renderActorChips() {
   const chip = (f, attrs, label) => `<button class="chip ${f ? 'on' : ''}" ${attrs}>${label}</button>`;
   const overseas = activeRegion() === 'overseas'; // 名前の有無・体型タグは国内の出演者の分類
-  $('#actors-chips').innerHTML =
+  const html =
     chip(af.mode !== 'fav' && (overseas || (af.mode === 'all' && !af.tag)), 'data-reset', 'すべて') +
     chip(af.mode === 'fav', 'data-mode="fav"', '♥ お気に入り') +
     (overseas ? '' : chip(af.mode === 'named', 'data-mode="named"', '名前あり') +
       tags.map((t) => chip(af.tag === t.id, `data-tag="${t.id}"`, esc(t.name))).join(''));
-  const on = $('#actors-chips .chip.on:not([data-reset])');
-  if (on) on.scrollIntoView({ inline: 'center', block: 'nearest' });
+  setChips($('#actors-chips'), html, '.chip.on:not([data-reset])');
   $('#actor-sort').textContent = af.sort === 'name' ? '名前順' : '作品数順';
   $('#actor-sort').setAttribute('aria-label', `並び順を切り替え（いまは${af.sort === 'name' ? '名前順' : '作品数順'}）`);
   syncRegionToggles();
@@ -299,7 +298,8 @@ function renderActorList() {
   const rows = computeActors();
   const loadingTag = af.tag && !tagSet && activeRegion() !== 'overseas';
   renderActorChips();
-  $('#actors-meta').innerHTML = `<span>${loadingTag ? '調べています…' : `${rows.length.toLocaleString()} 人`}</span>`;
+  // 出演者の一覧をまだ取得していないあいだは「0 人」と出さない
+  $('#actors-meta').innerHTML = allActors().length ? `<span>${loadingTag ? '調べています…' : `${rows.length.toLocaleString()} 人`}</span>` : '';
   actorsGrid.setRows(loadingTag ? [] : rows, !allActors().length ? '' : af.mode === 'fav' ? 'お気に入りの出演者はまだいません。出演者の ♡ を押すと追加されます' : '見つかりません');
 }
 

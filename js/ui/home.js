@@ -5,7 +5,7 @@
 //   検索欄: 動画のタイトル・品番・タグ・スタジオ名。右のボタンで 1 列 / 2 列の表示を切り替える（ui/layout.js）
 // 条件は端末に覚える（検索語は覚えない）。一番上で下に引っ張ると新着を取りに行く。
 
-import { $, esc, toast, debounce, haptic } from '../util.js';
+import { $, esc, toast, debounce, haptic, setChips } from '../util.js';
 import { state, on, isNew, regionOf, hasOverseas } from '../data.js';
 import { crawl, collect, backfillProgress } from '../crawler.js';
 import { descendantKeys } from '../studios.js';
@@ -86,14 +86,13 @@ function renderChips() {
     if (cur) top.unshift(cur);
   }
   const chip = (on, attrs, label) => `<button class="chip ${on ? 'on' : ''}" ${attrs}>${label}</button>`;
-  $('#home-chips').innerHTML =
+  const html =
     chip(filters.view === 'all' && !filters.studio, 'data-all', 'すべて') +
     chip(filters.view === 'fav', 'data-view="fav"', '★ お気に入りスタジオ') +
     top.map((s) => chip(filters.studio === s.key, `data-studio="${esc(s.key)}"`, esc(s.name))).join('') +
     (state.studios.length ? '<button class="chip more" data-more>スタジオ一覧…</button>' : '');
+  setChips($('#home-chips'), html, '.chip.on:not([data-view])');
   $('#filter-btn').classList.toggle('active', !!(filters.site || filters.sort !== 'new' || filters.dateBy !== 'post' || !filters.hideNoThumb));
-  const on = $('#home-chips .chip.on:not([data-view])');
-  if (on) on.scrollIntoView({ inline: 'center', block: 'nearest' });
 }
 
 // 効いている条件（view 以外）。件数の横に × 付きで出し、押すと外せる
@@ -271,6 +270,8 @@ function init() {
   });
   $('#new-pill').onclick = () => { render(); };
   on('data', () => { if (location.hash !== '#home') dirty = true; else onData(); });
+  // 一覧が空のあいだは、収集の始まりに合わせて案内を書き直す（はじめての起動で「データがありません」のままにしない）
+  on('progress', () => { if (!feed.list().length) $('#home-state').innerHTML = emptyText(); });
   let favDirty = false;
   on('favstudios', () => { if (filters.view === 'fav') { dirty = true; favDirty = true; } if (location.hash === '#home') renderMeta(feed.list().length); });
   on('sheetclose', () => { if (favDirty && location.hash === '#home') { favDirty = false; render({ keepScroll: true }); } });

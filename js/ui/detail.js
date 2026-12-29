@@ -16,7 +16,7 @@ import { favButton } from '../favorites.js';
 import { mountDetails } from '../details.js';
 import { recordView } from '../history.js';
 import { releaseSpan, releaseLabel } from '../release.js';
-import { openSheet, closeSheet, afterClose, miniPlayer, expandMini, closeMini } from './sheet.js';
+import { openSheet, closeSheet, afterClose, miniPlayer, expandMini, closeMini, minimizePlaying } from './sheet.js';
 import { showHome } from './home.js';
 import { gotoActor } from './actors.js';
 import { canZoom } from './zoom.js';
@@ -161,6 +161,7 @@ export function openDetail(video, opts = {}) {
   // ミニプレイヤーで再生中の動画なら、それを大きく表示する（読み込み直さない）
   const m = miniPlayer();
   if (m && m.dataset.key === video.key) return expandMini();
+  if (document.querySelector('#sheet')?.dataset.key !== video.key) minimizePlaying();
   nav = opts.list ? { list: opts.list, index: opts.index } : null;
   if (!opts.keepBack && !opts.fromRelated) back = [];
   track('open', { src: opts.src || (opts.fromRelated ? 'related' : opts.keepBack ? 'back' : currentSurface()), newV: isNew(video), ...usageContext() });
@@ -174,7 +175,7 @@ export function openDetail(video, opts = {}) {
       ? `<img src="${esc(video.thumb)}" referrerpolicy="no-referrer" alt="">`
       : `<div class="ph">${esc(video.studio || video.title.slice(0, 16))}</div>`}</div>
     <div class="detail-actions">
-      <button class="btn primary play-main" disabled>確認中…</button>
+      <button class="btn primary play-main">▶ 再生</button>
       <span data-role="fav"></span>
     </div>
     <h2>${esc(video.title)}</h2>
@@ -228,6 +229,7 @@ export function openDetail(video, opts = {}) {
   });
 
   const main = el.querySelector('.play-main');
+  let wantPlay = false; // プレイヤーの取得中に「再生」が押された
   const play = (url) => {
     closeMini(); // 再生するのは 1 本だけ
     mountPlayer(hero, url);
@@ -253,6 +255,11 @@ export function openDetail(video, opts = {}) {
       back.push({ video, nav });
       return openDetail(next, { fromRelated: true });
     }
+    if (e.target.closest('button.play-main')) { // まだ取得中。取れたら再生する
+      wantPlay = true;
+      main.textContent = '読み込み中…';
+      return;
+    }
     if (e.target.closest('[data-act="back"]')) return goBack();
     if (e.target.closest('[data-act="close"]')) return closeSheet();
   });
@@ -277,10 +284,9 @@ export function openDetail(video, opts = {}) {
         slot.innerHTML = p.embeds.map((u, k) => `<button class="btn" data-embed="${esc(u)}">▶ ${p.embeds.length > 1 ? k + 1 : '再生'}</button>`).join('');
         if (!mainUrl && p.embeds.length) {
           mainUrl = p.embeds[0];
-          main.disabled = false;
           main.textContent = '▶ 再生';
           main.dataset.embed = mainUrl;
-          if (opts.autoplay && main.isConnected && !main.closest('.closing')) play(mainUrl);
+          if ((opts.autoplay || wantPlay) && main.isConnected && main.closest('#sheet.open') && !main.closest('.closing')) play(mainUrl);
         }
       })
       .catch(() => { slot.innerHTML = '<span class="note">プレイヤーを取得できません</span>'; });
@@ -289,7 +295,7 @@ export function openDetail(video, opts = {}) {
   Promise.allSettled(jobs).then(() => {
     if (mainUrl || !main.isConnected) return;
     const link = video.sources.map((s) => s.link).find(Boolean);
-    if (!link) { main.textContent = '再生できません'; return; }
+    if (!link) { main.textContent = '再生できません'; main.disabled = true; return; }
     const a = document.createElement('a');
     a.className = 'btn primary play-main';
     a.href = link;

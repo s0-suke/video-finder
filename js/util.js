@@ -68,6 +68,18 @@ export function initImageFade() {
   }, true);
 }
 
+/** 横に流すチップの列を描く。中身が同じなら触らず、作り直すときも横の位置を保つ。選んだチップが変わったときだけ、そこへ寄せる */
+export function setChips(el, html, selected) {
+  if (el.__html === html && el.childElementCount) return;
+  const before = el.querySelector(selected)?.outerHTML;
+  const x = el.scrollLeft;
+  el.__html = html;
+  el.innerHTML = html;
+  el.scrollLeft = x;
+  const on = el.querySelector(selected);
+  if (on && on.outerHTML !== before) on.scrollIntoView({ inline: 'center', block: 'nearest' });
+}
+
 /** 手応えを返す（iPhone アプリ版だけ。Safari には振動の仕組みがないので何もしない） */
 export function haptic(style = 'medium') {
   try { window.webkit.messageHandlers.vf.postMessage({ type: 'haptic', style }); } catch { /* アプリ版でなければ何もしない */ }
