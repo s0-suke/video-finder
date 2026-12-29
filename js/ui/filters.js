@@ -4,6 +4,7 @@ import { $, esc, toast } from '../util.js';
 import { state } from '../data.js';
 import { openSheet, closeSheet, afterClose } from './sheet.js';
 import { studioRows } from '../studios.js';
+import { getRegion } from './region.js';
 import { isFavStudio, toggleFavStudio } from '../studio-favs.js';
 
 /** f: ホームの絞り込み（home.js の filters）。onApply(変更後の値) を適用ボタンで呼ぶ */
@@ -24,7 +25,7 @@ export function openFilters(f, onApply) {
         <button data-v="random" class="${f.sort === 'random' ? 'on' : ''}">ランダム</button>
       </div>
     </div>
-    <div class="field"><label>スタジオ</label>
+    <div class="field${getRegion() === 'overseas' ? ' hidden' : ''}"><label>スタジオ</label>
       <select id="f-studio"><option value="">すべて</option>
         ${studioRows(state.studios).map(({ s, depth }) => `<option value="${esc(s.key)}" ${f.studio === s.key ? 'selected' : ''}>${'　'.repeat(depth)}${depth ? '└ ' : ''}${esc(s.name)}（${s.total.toLocaleString()}）</option>`).join('')}
       </select>

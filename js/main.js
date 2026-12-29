@@ -49,6 +49,9 @@ function showPage(page) {
   else if (page === 'favs') openFavs();
 }
 
+// 位置の復元は自分で行う（ブラウザの自動復元が、検索結果の先頭へ移したあとに上書きしないように）
+window.history.scrollRestoration = 'manual';
+
 function route() {
   const page = pageOf();
   if (lastPage && lastPage !== 'actor') scrollAt[lastPage] = window.scrollY;

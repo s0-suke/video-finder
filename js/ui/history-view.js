@@ -4,6 +4,7 @@ import { $ } from '../util.js';
 import { state, on } from '../data.js';
 import { viewedAt, recentKeys } from '../history.js';
 import { createFeed, bindSearch, videoMatcher } from './feed.js';
+import { isSheetOpen } from './sheet.js';
 import { dayLabel } from '../list-core.js';
 
 let feed = null;
@@ -27,7 +28,15 @@ function init() {
     empty: () => (query ? '該当する動画がありません' : '再生した動画がここに並びます'),
   });
   bindSearch($('#hq'), $('#hq-clear'), (q) => { query = q; render(); });
-  on('history', () => { dirty = true; });
+  // 開いたまま削除したときや、詳細から再生し直して閉じたときは、その場で並べ直す
+  const refresh = () => {
+    if (!dirty || location.hash !== '#history') return;
+    const y = window.scrollY;
+    render();
+    window.scrollTo(0, y);
+  };
+  on('history', () => { dirty = true; if (!isSheetOpen()) refresh(); });
+  on('sheetclose', refresh);
   on('data', () => { dirty = true; });
 }
 

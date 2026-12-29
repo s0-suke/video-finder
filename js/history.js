@@ -47,6 +47,14 @@ export async function recordView(video) {
   emit('history');
 }
 
+/** 1 本を履歴から消す */
+export async function removeView(key) {
+  viewed.delete(key);
+  rows.delete(key);
+  await db.del('history', key);
+  emit('history');
+}
+
 /** 書き出し用: 保存している履歴の行（新しい順） */
 export const historyRows = () => [...rows.values()].sort((a, b) => b.at - a.at);
 

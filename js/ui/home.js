@@ -176,8 +176,8 @@ const commit = () => { save(); trackView(`home:${filters.view}`); render(); };
 /** ホームを、検索語・スタジオを指定して開く（詳細のタグ・スタジオから）。タブの切り替えは main.js のハッシュで行う */
 export function showHome({ q = '', studio = '', region = studio ? 'japan' : getRegion() } = {}) {
   setRegion(region);
-  Object.assign(filters, { region, view: 'all', studio, site: '', hideNoThumb: true, sort: 'new', dateBy: 'post' });
-  save();
+  // 並び順などの自分で選んだ条件は保ち、ここで指定した絞り込みは保存しない（次に開くと元の条件に戻る）
+  Object.assign(filters, { region, view: 'all', studio, site: '' });
   filters.q = q;
   if (search) search.put(q); // 描き直しは、ページを移したあとの route が 1 回だけ行う
   dirty = true;

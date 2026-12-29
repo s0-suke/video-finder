@@ -7,6 +7,7 @@ import { isFav, toggleFav } from '../favorites.js';
 import { performersOf, getActor, isFavActor, toggleFavActor } from '../actors.js';
 import { openDetail } from './detail.js';
 import { gotoActor, photoHTML } from './actors.js';
+import { viewedAt, removeView } from '../history.js';
 import { showHome } from './home.js';
 import { afterClose } from './sheet.js';
 
@@ -34,11 +35,15 @@ function videoMenu(video) {
     {
       label: isFav(video.key) ? 'お気に入りから外す' : 'お気に入りに追加',
       icon: isFav(video.key) ? '♥' : '♡',
-      run: () => toggleFav(video).then((added) => toast(added ? 'お気に入りに追加しました' : 'お気に入りから外しました')).catch(() => {}),
+      run: () => toggleFav(video).then((added) => {
+        toast(added ? 'お気に入りに追加しました' : 'お気に入りから外しました');
+        dispatchEvent(new Event('vffavsmenu')); // お気に入りタブなら、一覧から外す
+      }).catch(() => {}),
     },
     ...performersOf(video).slice(0, 3).map((a) => ({ label: `${a.display} のページ`, icon: '👤', nav: true, run: () => gotoActor(a.id) })),
     video.studioKey && video.studio ? { label: `${video.studio} の動画`, icon: '▦', nav: true, run: () => showHome({ studio: video.studioKey }) } : null,
     { label: '詳細を開く', icon: 'ⓘ', run: () => openDetail(video) },
+    location.hash === '#history' && viewedAt(video.key) ? { label: '履歴から削除', icon: '✕', run: () => removeView(video.key).then(() => toast('履歴から削除しました')).catch(() => {}) } : null,
   ];
   const head = `${video.thumb ? `<img class="peek-thumb" src="${esc(video.thumb)}" referrerpolicy="no-referrer" alt="">` : ''}
     <div class="peek-title">${esc(video.title)}</div>`;
@@ -52,7 +57,10 @@ function actorMenu(a) {
     {
       label: fav ? 'お気に入りから外す' : 'お気に入りに追加',
       icon: fav ? '♥' : '♡',
-      run: () => toast(toggleFavActor(a.id) ? `${a.display} をお気に入りに追加しました` : `${a.display} をお気に入りから外しました`),
+      run: () => {
+        toast(toggleFavActor(a.id) ? `${a.display} をお気に入りに追加しました` : `${a.display} をお気に入りから外しました`);
+        dispatchEvent(new Event('vffavsmenu'));
+      },
     },
     {
       label: 'この名前で動画を探す', icon: '⌕', nav: true,

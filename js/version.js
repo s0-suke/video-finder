@@ -6,9 +6,19 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.43.4';
+export const VERSION = '1.44.0';
 
 export const CHANGELOG = [
+  {
+    version: '1.44.0',
+    date: '2026-12-30',
+    items: [
+      '履歴の動画を長押しして、履歴から削除できるようにしました',
+      'お気に入りを長押しや詳細で外すと、一覧からすぐ消えるようにしました。履歴は再生し直すとすぐ先頭に移ります',
+      '詳細のタグから探すと、一覧の先頭から表示するようにしました。並び順などの自分の条件も変わりません',
+      '海外の絞り込みから国内のスタジオ欄を外し、トークンを消すときは確認するようにしました',
+    ],
+  },
   {
     version: '1.43.4',
     date: '2026-12-30',

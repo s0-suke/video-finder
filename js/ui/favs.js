@@ -64,6 +64,15 @@ function init() {
   on('favs', () => { dirty = true; });
   on('favactors', () => { dirty = true; });
   on('data', () => { dirty = true; });
+  // 長押しメニューや詳細で外したものは、すぐ一覧から消す（カードの ♡ は押し直せるように残す）
+  const refresh = () => {
+    if (!dirty || location.hash !== '#favs') return;
+    const y = window.scrollY;
+    render();
+    window.scrollTo(0, y);
+  };
+  addEventListener('vffavsmenu', refresh);
+  on('sheetclose', refresh);
 }
 
 /** タブを開いたとき（route から）。お気に入りが変わっていれば作り直す */

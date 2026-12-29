@@ -186,7 +186,7 @@ export async function init() {
         <div class="status" data-status>${esc(status || (saved ? 'トークンは保存済みです' : 'API トークンを入れると、海外の動画の出演者を照合します'))}</div>
         <div class="btn-row">
           <button class="btn" data-act="save">${saved ? 'トークンを変える' : 'トークンを入力'}</button>
-          <button class="btn danger" data-act="delete" style="margin-left:auto">トークンを消す</button>
+          ${saved ? '<button class="btn danger" data-act="delete" style="margin-left:auto">トークンを消す</button>' : ''}
         </div>`;
       el.querySelector('[data-act="save"]').onclick = async () => {
         const v = (prompt('ThePornDB の API トークンを貼り付けてください') || '').trim();
@@ -197,7 +197,9 @@ export async function init() {
         toast('保存しました');
         setTimeout(matchPerformers, 500);
       };
-      el.querySelector('[data-act="delete"]').onclick = async () => {
+      const del = el.querySelector('[data-act="delete"]');
+      if (del) del.onclick = async () => {
+        if (!confirm('保存しているトークンを消しますか？海外の出演者の照合が止まります')) return;
         await db.kvSet('tpdbToken', '');
         saved = false; generation++; status = '';
         this.render(el);

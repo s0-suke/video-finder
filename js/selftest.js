@@ -11,7 +11,7 @@ import * as db from './db.js';
 import { filters } from './ui/home.js';
 import { rememberTap, takeTap } from './ui/snapshot.js';
 import { openDetail } from './ui/detail.js';
-import { recentKeys } from './history.js';
+import { recentKeys, recordView } from './history.js';
 import { isFav, toggleFav } from './favorites.js';
 import { isSheetOpen, miniPlayer, closeSheet, closeMini } from './ui/sheet.js';
 
@@ -74,6 +74,33 @@ export async function runSelftest() {
     await pick();
     assert(await until(() => heart() === before, 2000), 'お気に入りが元に戻らない');
     assert(await until(() => !document.querySelector('.peek'), 1000), 'メニューが閉じない');
+  });
+
+  await check('長押しで、履歴の削除とお気に入りの解除がすぐ一覧に反映される', async () => {
+    const video = state.videos.find((v) => !isFav(v.key) && !recentKeys().includes(v.key));
+    assert(video, '試せる動画がない');
+    const menu = async (grid, re) => {
+      const find = () => [...document.querySelectorAll(`${grid} .card`)].find((c) => c.dataset.key === video.key);
+      assert(await until(find, 3000), '一覧に出ない');
+      find().dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+      assert(await until(() => document.querySelector('.peek'), 1000), 'メニューが出ない');
+      await wait(400);
+      const b = [...document.querySelectorAll('.peek button')].find((x) => re.test(x.textContent));
+      assert(b, '項目がない');
+      b.click();
+      assert(await until(() => !find(), 3000), '一覧から消えない');
+      await wait(400);
+    };
+    await recordView(video);
+    await tab('history');
+    await menu('#history-grid', /履歴から削除/);
+    assert(!recentKeys().includes(video.key), '履歴に残っている');
+    await toggleFav(video);
+    await tab('favs');
+    if ($('#favs-seg [data-seg="videos"]')) $('#favs-seg [data-seg="videos"]').click();
+    await menu('#favs-grid', /お気に入りから外す/);
+    assert(!isFav(video.key), 'お気に入りに残っている');
+    await tab('home');
   });
 
   await check('読み込めた画像は透明のまま残らない', async () => {
