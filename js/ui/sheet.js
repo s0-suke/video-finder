@@ -165,6 +165,7 @@ function morphToMini(el, from) {
   if (!from || !el.animate || innerWidth >= 720 || from.top > innerHeight - 100) return;
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   el.style.animation = 'none';
+  el.style.transition = 'none'; // 指で引いた分の transform が戻る動きと重なると、帯が画面の外から始まって一瞬消える
   const to = el.getBoundingClientRect();
   const box = (r) => ({ left: `${r.left}px`, right: `${innerWidth - r.right}px`, bottom: `${innerHeight - r.bottom}px`, height: `${r.height}px` });
   const timing = { duration: 320, easing: 'cubic-bezier(.32,.72,0,1)' };
@@ -225,6 +226,7 @@ export function expandMini() {
   el.querySelector('.mini-bar')?.remove();
   el.classList.remove('mini', 'over');
   el.style.bottom = '';
+  el.style.transition = '';
   el.id = 'sheet';
   document.body.classList.remove('has-mini');
   if (typeof el.__restore === 'function') el.__restore();

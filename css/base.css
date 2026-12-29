@@ -235,6 +235,8 @@ header.top .chips { margin-top: 0; padding: 0 12px; }
 .tab-badge.on { display: block; }
 /* トーストはドックの上に出す */
 #toast { bottom: calc(var(--dock-h) + var(--safe-bottom) + 12px); }
+body:has(#banner:not(.hidden)) #toast { bottom: calc(var(--dock-h) + var(--safe-bottom) + 72px); } /* 取得中の帯と重ねない */
+body.has-mini:has(#banner:not(.hidden)) #toast { bottom: calc(var(--dock-h) + var(--safe-bottom) + 144px); }
 
 
 /* スタジオ一覧 */

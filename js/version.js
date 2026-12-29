@@ -6,9 +6,14 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.42.0';
+export const VERSION = '1.42.1';
 
 export const CHANGELOG = [
+  {
+    version: '1.42.1',
+    date: '2026-12-30',
+    items: ['再生中の詳細を下へ引いて閉じると、小さなプレイヤーが一瞬消えることがあったのを直しました', 'お知らせが取得中の帯と重ならないようにしました'],
+  },
   {
     version: '1.42.0',
     date: '2026-12-30',
