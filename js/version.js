@@ -6,9 +6,14 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.39.0';
+export const VERSION = '1.39.1';
 
 export const CHANGELOG = [
+  {
+    version: '1.39.1',
+    date: '2026-12-30',
+    items: ['新着の取得が終わった直後に、スクロールやタップが一瞬止まることがあったのを直しました'],
+  },
   {
     version: '1.39.0',
     date: '2026-12-30',

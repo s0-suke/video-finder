@@ -296,9 +296,13 @@ export async function collect({ siteId, full = false } = {}) {
     await Promise.all(targets.map((s) => crawlSite(s, { full })));
     await db.kvSet('lastCollect', Date.now());
   } finally {
-    crawl.running = false;
     clearTimeout(rebuildTimer); rebuildTimer = null;
-    rebuild();
+    // 区切りながら作り直す（収集の終わりに、スクロールやタップが一瞬止まらないように）
+    try {
+      if (!(await rebuildAsync())) rebuild();
+    } finally {
+      crawl.running = false; // 作り直しに失敗しても、次の収集ができるように
+    }
     emit('data');
     emit('progress');
   }
