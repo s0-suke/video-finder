@@ -38,13 +38,29 @@ export function recentKeys() {
 export async function recordView(video) {
   const at = Date.now();
   viewed.set(video.key, at);
-  const row = { key: video.key, at, title: video.title, thumb: video.thumb, code: video.code, posts: sourceKeys(video) };
+  const { pos, dur } = rows.get(video.key) || {}; // 続きの位置は引き継ぐ
+  const row = { key: video.key, at, title: video.title, thumb: video.thumb, code: video.code, posts: sourceKeys(video), ...(dur ? { pos, dur } : {}) };
   rows.set(row.key, row);
   await db.put('history', row);
   if (viewed.size > MAX) {
     for (const k of recentKeys().slice(MAX)) { viewed.delete(k); rows.delete(k); await db.del('history', k); }
   }
   emit('history');
+}
+
+/** 続きから再生する位置（秒）と全体の長さ。途中まで見ていなければ null */
+export function progressOf(key) {
+  const r = rows.get(key);
+  return r && r.pos > 0 && r.dur > 0 ? { pos: r.pos, dur: r.dur } : null;
+}
+
+/** 再生中の位置を残す。始めてすぐは前の位置を消さず、終わり近くまで見たら次は最初から */
+export function savePosition(key, pos, dur) {
+  const r = rows.get(key);
+  if (!r || !(dur > 0) || pos < 15) return;
+  r.pos = dur - pos < Math.max(30, dur * 0.05) ? 0 : Math.floor(pos);
+  r.dur = Math.floor(dur);
+  db.put('history', r).catch(() => {});
 }
 
 /** 1 本を履歴から消す */

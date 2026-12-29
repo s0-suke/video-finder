@@ -11,7 +11,7 @@ import * as db from './db.js';
 import { filters } from './ui/home.js';
 import { rememberTap, takeTap } from './ui/snapshot.js';
 import { openDetail } from './ui/detail.js';
-import { recentKeys, recordView } from './history.js';
+import { recentKeys, recordView, savePosition, progressOf, removeView } from './history.js';
 import { isFav, toggleFav } from './favorites.js';
 import { isSheetOpen, miniPlayer, closeSheet, closeMini } from './ui/sheet.js';
 
@@ -278,6 +278,27 @@ export async function runSelftest() {
     await tab('home');
     emit('favstudios');
     return before ? 'バッジあり→消えた' : '新着なし';
+  });
+
+  await check('再生: 続きの位置を覚え、カードに線が出て、詳細に「続きから再生」が出る', async () => {
+    await tab('home');
+    const key = $$('#home-grid .card').map((c) => c.dataset.key).find((k) => !recentKeys().includes(k));
+    assert(key, '未視聴の動画がない');
+    const video = state.byKey.get(key);
+    await recordView(video);
+    savePosition(key, 100, 600);
+    await recordView(video); // 再生し直しても位置は残る
+    assert(progressOf(key)?.pos === 100, '位置が残らない');
+    emit('sheetclose');
+    assert($(`#home-grid .card[data-key="${CSS.escape(key)}"] .progress`), 'カードに線が出ない');
+    openDetail(video);
+    await wait(600);
+    assert($('.play-main').textContent.includes('続きから'), 'ボタンが変わらない');
+    closeSheet();
+    await wait(500);
+    savePosition(key, 590, 600);
+    assert(!progressOf(key), '最後まで見ても位置が残る');
+    await removeView(key);
   });
 
   await check('ホーム: 国内 / 海外を切り替えられる', async () => {

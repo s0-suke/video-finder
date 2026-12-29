@@ -14,7 +14,7 @@ import { loadContent } from '../source.js';
 import { mountPlayer } from '../player.js';
 import { favButton } from '../favorites.js';
 import { mountDetails } from '../details.js';
-import { recordView } from '../history.js';
+import { recordView, progressOf, savePosition } from '../history.js';
 import { releaseSpan, releaseLabel } from '../release.js';
 import { openSheet, closeSheet, afterClose, miniPlayer, expandMini, closeMini, minimizePlaying } from './sheet.js';
 import { showHome } from './home.js';
@@ -204,7 +204,7 @@ export function openDetail(video, opts = {}) {
       ? `<img src="${esc(video.thumb)}" referrerpolicy="no-referrer" alt="">`
       : `<div class="ph">${esc(video.studio || video.title.slice(0, 16))}</div>`}</div>
     <div class="detail-actions">
-      <button class="btn primary play-main">▶ 再生</button>
+      <button class="btn primary play-main">${progressOf(video.key) ? '▶ 続きから再生' : '▶ 再生'}</button>
       <span data-role="fav"></span>
     </div>
     <h2>${esc(video.title)}</h2>
@@ -261,7 +261,10 @@ export function openDetail(video, opts = {}) {
   let wantPlay = false; // プレイヤーの取得中に「再生」が押された
   const play = (url) => {
     closeMini(); // 再生するのは 1 本だけ
-    mountPlayer(hero, url);
+    mountPlayer(hero, url, {
+      resumeAt: progressOf(video.key)?.pos,
+      onPosition: (pos, dur) => savePosition(video.key, pos, dur),
+    });
     el.closest('.sheet').scrollTo({ top: 0, behavior: 'smooth' });
     recordView(video);
     track('play', usageContext());
@@ -314,7 +317,7 @@ export function openDetail(video, opts = {}) {
         slot.innerHTML = p.embeds.map((u, k) => `<button class="btn" data-embed="${esc(u)}">▶ ${p.embeds.length > 1 ? k + 1 : '再生'}</button>`).join('');
         if (!mainUrl && p.embeds.length) {
           mainUrl = p.embeds[0];
-          main.textContent = '▶ 再生';
+          main.textContent = progressOf(video.key) ? '▶ 続きから再生' : '▶ 再生';
           main.dataset.embed = mainUrl;
           if ((opts.autoplay || wantPlay) && main.isConnected && main.closest('#sheet.open') && !main.closest('.closing')) play(mainUrl);
         }

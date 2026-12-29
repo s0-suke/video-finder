@@ -6,9 +6,17 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.48.0';
+export const VERSION = '1.49.0';
 
 export const CHANGELOG = [
+  {
+    version: '1.49.0',
+    date: '2026-12-30',
+    items: [
+      '動画ファイルを直接再生する動画は、途中で閉じても続きから再生できるようにしました',
+      '途中まで見た動画は、サムネイルの下に見た割合の線を表示します',
+    ],
+  },
   {
     version: '1.48.0',
     date: '2026-12-30',

@@ -8,13 +8,27 @@
 import { esc, toast, bindThumbFallback, fadeClass } from '../util.js';
 import { on, isNew } from '../data.js';
 import { isFav, toggleFav } from '../favorites.js';
-import { viewedAt } from '../history.js';
+import { viewedAt, progressOf } from '../history.js';
 import { shortDate } from '../list-core.js';
 import { openDetail } from './detail.js';
 
 export { videoMatcher, normalizeQuery } from '../list-core.js';
 
 const PAGE = 40;
+
+// 途中まで見た動画は、サムネイルの下に見た割合の線を出す
+function progressBar(key) {
+  const p = progressOf(key);
+  return p ? `<span class="progress"><i style="width:${Math.min(100, (p.pos / p.dur) * 100).toFixed(1)}%"></i></span>` : '';
+}
+
+/** 再生して閉じたら、画面にあるカードの線を合わせる */
+on('sheetclose', () => {
+  for (const c of document.querySelectorAll('.card[data-key]')) {
+    c.querySelector('.thumb .progress')?.remove();
+    c.querySelector('.thumb')?.insertAdjacentHTML('beforeend', progressBar(c.dataset.key));
+  }
+});
 
 export function cardHTML(v, i, { dateBy = 'post' } = {}) {
   const fav = isFav(v.key);
@@ -25,6 +39,7 @@ export function cardHTML(v, i, { dateBy = 'post' } = {}) {
       ${v.code ? `<span class="badge code">${esc(v.code)}</span>` : ''}
       ${isNew(v) ? '<span class="badge new">NEW</span>' : ''}
       ${viewedAt(v.key) ? '<span class="watched">視聴済み</span>' : ''}
+      ${progressBar(v.key)}
       <span class="qfav${fav ? ' on' : ''}" role="button" aria-label="お気に入り" aria-pressed="${fav}" data-qfav="${esc(v.key)}">${fav ? '♥' : '♡'}</span>
     </div>
     <div class="title">${esc(v.title)}</div>

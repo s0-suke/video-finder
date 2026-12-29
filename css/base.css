@@ -403,6 +403,8 @@ header.top .seg button, #favs-seg button { height: 40px; }
 .ap-tags .dt-chip small { opacity: .7; }
 /* 履歴の中では「視聴済み」は要らない */
 #history-grid .watched { display: none; }
+.card .progress { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(255,255,255,.3); }
+.card .progress i { display: block; height: 100%; background: var(--accent); }
 
 /* 動画の一覧の 1 列表示（右上のボタンで切り替え。ui/layout.js） */
 html.cols-1 .grid { grid-template-columns: minmax(0, 1fr); }

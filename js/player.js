@@ -2,7 +2,9 @@
 //
 // 公開する関数（detail.js / main.js から使う。名前と引数は変えないこと）
 //   init()                         起動時に 1 回呼ばれる（設定画面への項目追加など）
-//   mountPlayer(container, url)    container（16:9 の枠）の中身を、url のプレイヤーに置き換える
+//   mountPlayer(container, url, { resumeAt, onPosition })
+//                                  container（16:9 の枠）の中身を、url のプレイヤーに置き換える
+//                                  動画ファイルの直リンクは resumeAt 秒から始め、位置を onPosition(秒, 全体の秒) で知らせる
 //
 // 広告ブロックの仕組み
 //   埋め込みプレイヤー（morencius.com / buzzmonetize.com など）は、画面全体に透明な div を重ねて
@@ -129,11 +131,13 @@ function watchAdReturn(frame, bar) {
   }, { signal: ac.signal });
 }
 
-export function mountPlayer(container, url) {
-  render(container, url, adblock && !refused.has(hostOf(url)));
+export function mountPlayer(container, url, opts = {}) {
+  render(container, url, adblock && !refused.has(hostOf(url)), opts);
 }
 
-function render(container, url, blocked) {
+const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+function render(container, url, blocked, opts = {}) {
   url = safeUrl(url, 'https://example.invalid/'); // http(s) 以外（javascript: など）は再生しない。「//host/...」形式も受ける
   if (!url) return toast('このプレイヤーは開けません');
 
@@ -155,6 +159,16 @@ function render(container, url, blocked) {
       note.textContent = 'この動画は再生できませんでした。下の「サイトで開く」をお使いください';
       if (!note.isConnected) container.append(note);
     });
+    const { resumeAt = 0, onPosition } = opts;
+    v.addEventListener('loadedmetadata', () => {
+      if (resumeAt > 0 && resumeAt < v.duration - 10) { v.currentTime = resumeAt; toast(`続き（${clock(resumeAt)}）から再生します`); }
+    }, { once: true });
+    if (onPosition) {
+      let savedAt = 0;
+      const report = () => { if (v.readyState && !v.seeking) { savedAt = Date.now(); onPosition(v.currentTime, v.duration); } };
+      v.addEventListener('timeupdate', () => { if (Date.now() - savedAt > 5000) report(); });
+      v.addEventListener('pause', report);
+    }
     v.src = url;
     container.replaceChildren(v, note);
     container.classList.add('player-on');
