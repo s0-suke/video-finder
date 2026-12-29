@@ -180,6 +180,7 @@ async function boot() {
   }
   // ホームを検索語などを指定して開くとき（ui/home.js の showHome）は、下に残っているホームを使わず、先頭から作り直す
   addEventListener('vfshowhome', () => { underPage = ''; scrollAt.home = 0; });
+  addEventListener('vfrestore', (e) => restoreScroll(e.detail)); // 「前の一覧に戻る」で、見ていた位置へ
 
   // 各サイトの収集が終わってから、発売日の目安（otokoki）の差分を取る
   const auto = () => {

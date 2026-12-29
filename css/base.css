@@ -308,6 +308,7 @@ header.top .top-search { padding-bottom: 8px; }
 .day-sep { grid-column: 1 / -1; font-size: 13px; font-weight: 700; padding: 8px 0 0; }
 .day-sep:first-child { padding-top: 0; }
 .cond.star { color: var(--accent); }
+.cond.back { color: var(--accent); }
 .cond.star.on { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
 .picker-star { flex: none; width: 44px; background: none; border: 0; border-bottom: 1px solid var(--border); color: var(--muted); font-size: 18px; padding: 0; }
 .picker-star.on { color: var(--accent); }

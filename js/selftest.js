@@ -199,6 +199,24 @@ export async function runSelftest() {
     await wait(300);
   });
 
+  await check('ホーム: タグやスタジオから開いたあと、前の一覧に戻れる', async () => {
+    const before = $('#home-meta span').textContent;
+    window.scrollTo(0, 600);
+    const y = window.scrollY;
+    const { showHome } = await import('./ui/home.js');
+    showHome({ q: '一致しないはずの検索語' });
+    await wait(500);
+    assert($('#q').value && window.scrollY === 0, '検索結果が先頭から出ない');
+    const back = $('#home-meta [data-back]');
+    assert(back, '戻るボタンがない');
+    back.click();
+    await wait(1200);
+    assert($('#q').value === '' && $('#home-meta span').textContent === before, '前の一覧に戻らない');
+    assert(Math.abs(window.scrollY - y) < 4, `位置が戻らない（${window.scrollY} / ${y}）`);
+    assert(!$('#home-meta [data-back]'), '戻るボタンが残る');
+    window.scrollTo(0, 0);
+  });
+
   await check('ホーム: 国内 / 海外を切り替えられる', async () => {
     const seg = $('#home-region');
     if (seg.hidden) return '海外の掲載元なし';

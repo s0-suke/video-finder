@@ -6,9 +6,14 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.44.0';
+export const VERSION = '1.45.0';
 
 export const CHANGELOG = [
+  {
+    version: '1.45.0',
+    date: '2026-12-30',
+    items: ['詳細のタグやスタジオから探したあと、「‹ 前の一覧に戻る」で元の一覧の見ていた位置へ戻れるようにしました'],
+  },
   {
     version: '1.44.0',
     date: '2026-12-30',

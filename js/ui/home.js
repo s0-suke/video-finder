@@ -31,6 +31,8 @@ let feed = null;
 let search = null;
 let dirty = true; // 隠れているあいだにデータが変わった（開いたときに作り直す）
 let shuffleSeed = String(Math.random());
+const trail = []; // タグやスタジオから開く前の画面（「前の一覧に戻る」で使う）
+let moving = false; // 自分で区分を切り替えている間（trail を消さない）
 
 const save = () => { try { const { q, ...rest } = filters; localStorage.setItem(KEY, JSON.stringify(rest)); } catch { /* 保存できなくても動く */ } };
 
@@ -111,7 +113,8 @@ function renderMeta(count) {
   const star = filters.studio
     ? `<button class="cond star ${isFavStudio(filters.studio) ? 'on' : ''}" data-favstudio aria-pressed="${isFavStudio(filters.studio)}">${isFavStudio(filters.studio) ? '★ お気に入り中' : '☆ お気に入りにする'}</button>`
     : '';
-  $('#home-meta').innerHTML = `<span>${count.toLocaleString()} 件</span>` +
+  const back = trail.length ? '<button class="cond back" data-back>‹ 前の一覧に戻る</button>' : '';
+  $('#home-meta').innerHTML = `${back}<span>${count.toLocaleString()} 件</span>` +
     conditions().map((c) => `<button class="cond" data-clear="${c.id}" aria-label="${esc(c.label)}を外す">${esc(c.label)} <b>×</b></button>`).join('') + star;
 }
 
@@ -169,26 +172,51 @@ async function refresh() {
   if (n && location.hash === '#home' && window.scrollY < 300 && !isSheetOpen()) render({ keepScroll: true });
 }
 
-const commit = () => { save(); trackView(`home:${filters.view}`); render(); };
+const commit = () => { trail.length = 0; save(); trackView(`home:${filters.view}`); render(); };
 
 // ───────────── 外から ─────────────
 
 /** ホームを、検索語・スタジオを指定して開く（詳細のタグ・スタジオから）。タブの切り替えは main.js のハッシュで行う */
 export function showHome({ q = '', studio = '', region = studio ? 'japan' : getRegion() } = {}) {
+  trail.push({ hash: location.hash || '#home', filters: { ...filters }, y: window.scrollY });
+  if (trail.length > 20) trail.shift();
+  moving = true;
   setRegion(region);
+  moving = false;
   // 並び順などの自分で選んだ条件は保ち、ここで指定した絞り込みは保存しない（次に開くと元の条件に戻る）
   Object.assign(filters, { region, view: 'all', studio, site: '' });
   filters.q = q;
   if (search) search.put(q); // 描き直しは、ページを移したあとの route が 1 回だけ行う
   dirty = true;
   dispatchEvent(new Event('vfshowhome'));
-  history.replaceState(history.state, '', `${location.pathname}${location.search}#home`);
+  goHash('#home');
+}
+
+function goHash(hash) {
+  history.replaceState(history.state, '', `${location.pathname}${location.search}${hash}`);
   dispatchEvent(new HashChangeEvent('hashchange'));
+}
+
+/** タグやスタジオから開く前の画面へ、条件と見ていた位置ごと戻る */
+function goBack() {
+  const prev = trail.pop();
+  if (!prev) return;
+  moving = true;
+  setRegion(prev.filters.region);
+  moving = false;
+  Object.assign(filters, prev.filters);
+  if (search) search.put(filters.q);
+  dirty = true;
+  dispatchEvent(new Event('vfshowhome'));
+  goHash(prev.hash);
+  dispatchEvent(new CustomEvent('vfrestore', { detail: prev.y }));
 }
 
 /** タブバーのホームをもう一度押したとき: 先頭へ。先頭なら、絞り込みを外して「すべて」へ */
 export function homeToTop() {
   if (window.scrollY > 60) return window.scrollTo({ top: 0, behavior: 'smooth' });
+  trail.length = 0;
+  $('#home-meta [data-back]')?.remove();
   if (filters.view !== 'all' || filters.studio || filters.q) {
     Object.assign(filters, { view: 'all', studio: '' });
     if (search) search.set(''); else filters.q = '';
@@ -209,12 +237,14 @@ function init() {
   feed = createFeed({ grid: $('#home-grid'), sentinel: $('#home-sentinel'), stateEl: $('#home-state'), empty: emptyText, dateBy: () => filters.dateBy });
   $('#q').value = filters.q;
   search = bindSearch($('#q'), $('#q-clear'), (q) => {
+    trail.length = 0;
     filters.q = q;
     render();
     if (q) setTimeout(() => { if (filters.q === q) track('search', { len: q.length, n: feed.list().length, at: 'home' }); }, 1200);
   });
 
   on('region', (region) => {
+    if (!moving) trail.length = 0;
     // 区分を変えたら、その区分に無いスタジオ・サイトの絞り込みは外す
     Object.assign(filters, { region, view: 'all', studio: '', site: '' });
     save();
@@ -230,6 +260,7 @@ function init() {
   };
   $('#filter-btn').onclick = () => openFilters(filters, (v) => { if (v.sort === 'random') shuffleSeed = String(Math.random()); Object.assign(filters, v); commit(); });
   const onClick = (e) => {
+    if (e.target.closest('[data-back]')) return goBack();
     const c = e.target.closest('[data-clear]');
     if (c) return clearCondition(c.dataset.clear);
     const v = e.target.closest('[data-view]');
