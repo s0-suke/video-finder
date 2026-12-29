@@ -6,9 +6,14 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.45.0';
+export const VERSION = '1.45.1';
 
 export const CHANGELOG = [
+  {
+    version: '1.45.1',
+    date: '2026-12-30',
+    items: ['詳細が開く動きの途中で引いても、指にすぐ付いてくるようにしました'],
+  },
   {
     version: '1.45.0',
     date: '2026-12-30',

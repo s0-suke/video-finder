@@ -331,6 +331,8 @@ function bindSheetGestures(el) {
       if (start.edge && x > Math.abs(y)) mode = 'edge';
       else if (start.top && y > Math.abs(x)) mode = 'down';
       else { start = null; return; }
+      // 開く動きの途中で引き始めたら、その場で開ききってから指に付ける（動きが残っていると、ずらしが効かない）
+      for (const x of [el, el.querySelector('.hero')]) x?.getAnimations?.().forEach((a) => a.cancel());
     }
     if (mode === 'down' && el.scrollTop > 0 && !start.grab) { back(); dist = 0; return; }
     if (e.cancelable) e.preventDefault(); // 引いている間は、中身をゴムのようにスクロールさせない
