@@ -6,9 +6,14 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.42.1';
+export const VERSION = '1.42.2';
 
 export const CHANGELOG = [
+  {
+    version: '1.42.2',
+    date: '2026-12-30',
+    items: ['小さなプレイヤーを出したまま詳細や絞り込みを使ったときの不具合（タブと重なる・前の動画に戻れない・下のボタンが隠れる など）を直しました'],
+  },
   {
     version: '1.42.1',
     date: '2026-12-30',

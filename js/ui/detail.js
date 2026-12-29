@@ -44,7 +44,8 @@ function go(step, slide = step) {
 }
 
 function goBack(slide = -1) {
-  const prev = back.pop();
+  const prev = back[back.length - 1];
+  back = back.slice(0, -1); // 配列は書き換えない（小さなプレイヤーに回した詳細が、同じ配列を覚えている）
   if (prev) openDetail(prev.video, { ...(prev.nav || {}), keepBack: true, slide });
 }
 
@@ -127,6 +128,7 @@ function bindSideSwipe(el) {
   };
   el.addEventListener('touchstart', (e) => {
     reset(false);
+    if (el.closest('.sheet.mini')) return; // 小さなプレイヤーの映像を横に払っても、別の動画は開かない
     // 左端（24px）から右へ払うのは「閉じる」に使う（ui/sheet.js）。閉じる側が受けないとき（戻り先がある・再生中・動きを減らす設定）は、ここで受ける
     const root = el.closest('.sheet');
     const edgeCloses = root && canZoom(root) && !root.querySelector('[data-act="back"], .hero iframe, .hero video');
@@ -279,7 +281,7 @@ export function openDetail(video, opts = {}) {
       // 関連動画へ移る。‹ で今の動画に戻れるよう積んでおく（開く先がなければ積まない）
       const next = state.byKey.get(rel.dataset.related);
       if (!next) return;
-      back.push({ video, nav });
+      back = [...back, { video, nav }];
       return openDetail(next, { fromRelated: true });
     }
     if (e.target.closest('button.play-main')) { // まだ取得中。取れたら再生する

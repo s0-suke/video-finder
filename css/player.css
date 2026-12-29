@@ -48,7 +48,7 @@
 }
 @media (min-width: 720px) { .sheet.mini { left: 50%; right: auto; width: 480px; margin-left: -240px; } }
 .sheet.mini.over { z-index: 22; }
-body.has-mini .sheet.tall:not(.mini) { padding-bottom: calc(var(--safe-bottom) + 88px); }
+body.has-mini .sheet:not(.mini) { padding-bottom: calc(var(--safe-bottom) + 88px); }
 .sheet.mini .hero iframe, .sheet.mini .hero video { pointer-events: none; } /* 映像を押したら大きくする */
 .sheet.mini > .grabber { display: none; }
 .sheet.mini > .detail { flex: none; width: 114px; height: 64px; display: block; }

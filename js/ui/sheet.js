@@ -132,7 +132,7 @@ export function hide() {
   document.body.style.overflow = '';
   if (onClose) { onClose(); onClose = null; }
   emit('sheetclose');
-  if (isDetail(el) && !isPlaying(el)) { placeMini(); return shrink(el); }
+  if (isDetail(el) && !isPlaying(el)) { shrink(el); return placeMini(); }
   dropNext = false;
   el.classList.remove('open');
   el.style.transform = '';
