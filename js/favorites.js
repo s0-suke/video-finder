@@ -40,6 +40,8 @@ export async function init() {
 }
 
 export const isFav = (key) => rows.has(key);
+/** 保存している行（一覧から消えた動画の表示用） */
+export const favRow = (key) => rows.get(key);
 
 /** お気に入りの動画の key（追加が新しい順） */
 export const favKeys = () => [...rows.values()].sort((a, b) => b.addedAt - a.addedAt).map((r) => r.key);

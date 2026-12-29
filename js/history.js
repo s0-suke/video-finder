@@ -30,6 +30,8 @@ function remap() {
 }
 
 export const viewedAt = (key) => viewed.get(key) || 0;
+/** 保存している行（一覧から消えた動画の表示用） */
+export const historyRow = (key) => rows.get(key);
 
 export function recentKeys() {
   return [...viewed].sort((a, b) => b[1] - a[1]).map(([k]) => k);

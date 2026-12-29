@@ -2,9 +2,9 @@
 
 import { $ } from '../util.js';
 import { state, on } from '../data.js';
-import { favKeys } from '../favorites.js';
+import { favKeys, favRow, toggleFav } from '../favorites.js';
 import { favActorIds, getActor, searchActors, isFavActor } from '../actors.js';
-import { createFeed, bindSearch, videoMatcher } from './feed.js';
+import { createFeed, bindSearch, videoMatcher, missingVideo } from './feed.js';
 import { mountActorGrid } from './actors.js';
 import { track } from '../analytics.js';
 
@@ -30,7 +30,7 @@ function render() {
   $('#fq').placeholder = seg === 'videos' ? 'お気に入りの動画を検索' : 'お気に入りの出演者を検索';
   if (seg === 'videos') {
     const match = videoMatcher(query);
-    const list = favKeys().map((k) => state.byKey.get(k)).filter((v) => v && match(v));
+    const list = favKeys().map((k) => state.byKey.get(k) || missingVideo(k, favRow(k))).filter(match);
     feed.setList(list);
     $('#favs-meta').textContent = `${list.length.toLocaleString()} 本${query ? '（検索中）' : ''}`;
   } else {
@@ -46,6 +46,11 @@ function init() {
   feed = createFeed({
     grid: $('#favs-grid'), sentinel: $('#favs-sentinel'), stateEl: $('#favs-state'),
     empty: () => (query ? '該当する動画がありません' : 'お気に入りの動画はまだありません。カードのハートか、動画の詳細の ♡ で追加できます'),
+    onMissing: async (v) => {
+      if (!confirm(`「${v.title}」は、いまの一覧にありません（掲載元を外したか、掲載が終わっています）。\nお気に入りから外しますか？`)) return;
+      await toggleFav(v);
+      render();
+    },
   });
   grid = mountActorGrid($('#favs-actors-list'));
   bindSearch($('#fq'), $('#fq-clear'), (q) => {

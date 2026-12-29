@@ -6,9 +6,16 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.49.0';
+export const VERSION = '1.50.0';
 
 export const CHANGELOG = [
+  {
+    version: '1.50.0',
+    date: '2026-12-30',
+    items: [
+      '掲載元を外したり掲載が終わったりした動画も、履歴とお気に入りに「一覧にありません」として残し、押すと削除できるようにしました',
+    ],
+  },
   {
     version: '1.49.0',
     date: '2026-12-30',

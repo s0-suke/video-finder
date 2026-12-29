@@ -301,6 +301,20 @@ export async function runSelftest() {
     await removeView(key);
   });
 
+  await check('履歴: 一覧から消えた動画も出し、削除できる', async () => {
+    const key = 'selftest:gone';
+    await recordView({ key, title: 'テスト用の消えた動画', thumb: '', code: '', sources: [] });
+    await tab('history');
+    await wait(300);
+    const card = $(`#history-grid .card[data-key="${key}"]`);
+    assert(card && card.classList.contains('missing'), '消えた動画が出ない');
+    const ask = window.confirm;
+    window.confirm = () => true;
+    try { card.click(); await wait(600); } finally { window.confirm = ask; }
+    assert(!$(`#history-grid .card[data-key="${key}"]`) && !recentKeys().includes(key), '削除できない');
+    await tab('home');
+  });
+
   await check('ホーム: 国内 / 海外を切り替えられる', async () => {
     const seg = $('#home-region');
     if (seg.hidden) return '海外の掲載元なし';

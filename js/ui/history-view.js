@@ -2,8 +2,8 @@
 
 import { $ } from '../util.js';
 import { state, on } from '../data.js';
-import { viewedAt, recentKeys } from '../history.js';
-import { createFeed, bindSearch, videoMatcher } from './feed.js';
+import { viewedAt, recentKeys, historyRow, removeView } from '../history.js';
+import { createFeed, bindSearch, videoMatcher, missingVideo } from './feed.js';
 import { isSheetOpen } from './sheet.js';
 import { dayLabel } from '../list-core.js';
 
@@ -14,7 +14,7 @@ let dirty = true;
 function render() {
   dirty = false;
   const match = videoMatcher(query);
-  const list = recentKeys().map((k) => state.byKey.get(k)).filter((v) => v && match(v));
+  const list = recentKeys().map((k) => state.byKey.get(k) || missingVideo(k, historyRow(k))).filter(match);
   feed.setList(list);
   $('#history-meta').textContent = `${list.length.toLocaleString()} 本${query ? '（検索中）' : ''}`;
 }
@@ -25,6 +25,9 @@ function init() {
     sentinel: $('#history-sentinel'),
     stateEl: $('#history-state'),
     group: (v) => dayLabel(viewedAt(v.key)),
+    onMissing: (v) => {
+      if (confirm(`「${v.title}」は、いまの一覧にありません（掲載元を外したか、掲載が終わっています）。\n履歴から削除しますか？`)) removeView(v.key);
+    },
     empty: () => (query ? '該当する動画がありません' : '再生した動画がここに並びます'),
   });
   bindSearch($('#hq'), $('#hq-clear'), (q) => { query = q; render(); });
