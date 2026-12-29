@@ -22,7 +22,8 @@ import { initRegion } from './ui/region.js';
 import { openHome, filters } from './ui/home.js';
 import { openHistory } from './ui/history-view.js';
 import { openFavs, favSegment } from './ui/favs.js';
-import { openActors, renderActorPage, initActorPage, actorIdFromHash, actorBack } from './ui/actors.js';
+import { openActors, renderActorPage, initActorPage, actorIdFromHash, actorBack, actorFrom, underActor, dropSnapshots, takePush } from './ui/actors.js';
+import { slideIn, slideOut, settle } from './ui/nav.js';
 
 // 開いているページだけを表示する。ページは URL のハッシュで決まる（ui/tabbar.js の pageOf）
 const PAGES = { home: '#view-home', actors: '#view-actors', history: '#view-history', favs: '#view-favs', actor: '#view-actor', settings: '#view-settings' };
@@ -32,23 +33,52 @@ const scrollAt = {}; // ページごとのスクロール位置（タブを行�
 /** アクセス解析に残す画面の名前 */
 const surfaceOf = (page) => (page === 'home' ? `home:${filters.view}` : page === 'favs' ? `favs:${favSegment()}` : page);
 
-function route() {
-  const page = pageOf();
-  if (lastPage) scrollAt[lastPage] = window.scrollY;
-  for (const [p, sel] of Object.entries(PAGES)) $(sel).classList.toggle('hidden', p !== page);
-  hideSheet();
-  const changed = page !== lastPage;
-  lastPage = page;
-  trackView(surfaceOf(page));
-  renderTabs();
+let underPage = ''; // 出演者のページ（重ねる層）の下に見えているタブのページ
+
+/** タブのページを 1 つだけ表示して、中身を開く */
+function showPage(page) {
+  for (const [p, sel] of Object.entries(PAGES)) if (p !== 'actor') $(sel).classList.toggle('hidden', p !== page);
   if (page === 'settings') openSettings();
   else if (page === 'home') openHome();
   else if (page === 'actors') openActors();
   else if (page === 'history') openHistory();
   else if (page === 'favs') openFavs();
-  else if (page === 'actor') renderActorPage(actorIdFromHash());
-  // 別のページから来たときは、そのページで見ていた位置へ（出演者の詳細は毎回先頭から）
-  restoreScroll(changed && page !== 'actor' ? scrollAt[page] || 0 : 0);
+}
+
+function route() {
+  const page = pageOf();
+  if (lastPage && lastPage !== 'actor') scrollAt[lastPage] = window.scrollY;
+  hideSheet();
+  const changed = page !== lastPage;
+  const from = lastPage;
+  lastPage = page;
+  trackView(surfaceOf(page));
+  renderTabs();
+  const layer = $(PAGES.actor);
+  if (page === 'actor') {
+    // 下のページは消さずに、出演者のページを重ねる
+    if (from && from !== 'actor') underPage = from;
+    if (!underPage) { underPage = pageOf(actorFrom) === 'actor' ? 'actors' : pageOf(actorFrom); showPage(underPage); }
+    const push = takePush();
+    layer.classList.remove('hidden');
+    renderActorPage(actorIdFromHash());
+    if (push && from) slideIn(layer, underActor());
+    return;
+  }
+  // 同じタブの下へ戻るときは、そのまま見せる（位置も変えない）。別のタブへ移るときは切り替える
+  // （下のページは作り直さない。作り直すと、見ていた位置や読み込んだ分が失われる）
+  const back = from === 'actor' && page === underPage;
+  if (!back) showPage(page);
+  if (from === 'actor') {
+    dropSnapshots();
+    const close = () => { layer.classList.add('hidden'); settle(layer, $(PAGES[page])); };
+    // ‹ 戻る・スワイプは先に層を出し終えている。タブを押して戻ったときは、ここで出す
+    if (back && !layer.style.transform) slideOut(layer, $(PAGES[page])).then(() => { if (pageOf() !== 'actor') close(); });
+    else close();
+  }
+  underPage = '';
+  // 別のページから来たときは、そのページで見ていた位置へ
+  if (!back) restoreScroll(changed ? scrollAt[page] || 0 : 0);
 }
 
 /** y へスクロールする。一覧が作り直されて高さが足りないときは、末尾に着くたびに続きが読み込まれるので、届くまで繰り返す */
@@ -115,6 +145,8 @@ async function boot() {
   if (pageOf() === 'home' && location.hash !== '#home') window.history.replaceState(window.history.state, '', `${location.pathname}${location.search}#home`);
   route();
   addEventListener('hashchange', route);
+  // ホームを検索語などを指定して開くとき（ui/home.js の showHome）は、下に残っているホームを使わず、先頭から作り直す
+  addEventListener('vfshowhome', () => { underPage = ''; scrollAt.home = 0; });
 
   // 各サイトの収集が終わってから、発売日の目安（otokoki）の差分を取る
   const auto = () => {

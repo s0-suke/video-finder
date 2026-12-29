@@ -20,7 +20,7 @@ async function until(fn, ms = 6000) {
   return false;
 }
 const tab = async (t) => { $(`#tabbar [data-tab="${t}"]`).click(); await wait(400); };
-const visible = (sel) => !!$(sel).offsetParent;
+const visible = (sel) => $(sel).getClientRects().length > 0; // 固定表示の層は offsetParent が null なので使わない
 const typeInto = async (sel, q) => {
   const input = $(sel);
   input.value = q;
@@ -266,13 +266,20 @@ export async function runSelftest() {
     card.querySelector('[data-fav-actor]').click();
     assert(isFavActor(id) !== before, '♥ で変わらない');
     toggleFavActor(id); // 元に戻す
+    window.scrollTo(0, 120);
+    await wait(100);
+    const y = window.scrollY;
     card.click();
     await wait(500);
     assert(visible('#view-actor'), '詳細ページが開かない');
+    assert(visible('#view-actors'), '下の一覧が残っていない');
+    const doc = document.scrollingElement;
+    assert(doc.scrollWidth <= doc.clientWidth, `横にはみ出している（${doc.scrollWidth}px）`);
     assert($('#view-actor-body h1').textContent === getActor(id).display, '名前が違う');
     $('#actor-back').click();
-    await wait(400);
-    assert(visible('#view-actors'), '戻れない');
+    await wait(600);
+    assert(visible('#view-actors') && !visible('#view-actor'), '戻れない');
+    assert(Math.abs(window.scrollY - y) < 4, `戻ると位置がずれる（${y} → ${window.scrollY}）`);
   });
 
   await check('履歴: 見た動画が日付ごとに並び、検索で絞れる', async () => {

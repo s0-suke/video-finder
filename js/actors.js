@@ -406,6 +406,8 @@ export function officialPhotoOf(a) {
 }
 
 /** 表示する写真: 公式サイトの写真 → 出演作のサムネイル */
+/** 人物の宣材写真か（海外の出演者と公式サイトの写真。作品のサムネイルではないもの） */
+export const isHeadshot = (a) => !!(a.overseas || officialPhotoOf(a));
 export const photoOf = (a) => officialPhotoOf(a) || (a.profile && a.profile.photo) || null;
 
 // ───────────── お気に入り ─────────────

@@ -15,6 +15,7 @@ const SHELL = [
   './css/favorites.css',
   './css/details.css',
   './js/main.js',
+  './js/ui/nav.js',
   './js/util.js',
   './js/tv.js',
   './js/db.js',

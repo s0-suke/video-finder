@@ -147,6 +147,7 @@ export function showHome({ q = '', studio = '', region = studio ? 'japan' : getR
   filters.q = q;
   if (search) search.put(q); // 描き直しは、ページを移したあとの route が 1 回だけ行う
   dirty = true;
+  dispatchEvent(new Event('vfshowhome'));
   history.replaceState(history.state, '', `${location.pathname}${location.search}#home`);
   dispatchEvent(new HashChangeEvent('hashchange'));
 }

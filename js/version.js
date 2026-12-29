@@ -6,9 +6,18 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.32.0';
+export const VERSION = '1.33.0';
 
 export const CHANGELOG = [
+  {
+    version: '1.33.0',
+    date: '2026-12-30',
+    items: [
+      '出演者のページから右へ払って戻るとき、画面全体が小さくなる不具合を直しました',
+      '出演者のページは、右から重なって開くようになりました。戻る途中は下の画面が見え、戻ると見ていた位置のままです',
+      '出演者の正方形の写真で、頭が切れたり丸いアイコンと違う切り抜きになったりするのを直しました',
+    ],
+  },
   {
     version: '1.32.0',
     date: '2026-12-30',

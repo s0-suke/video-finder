@@ -12,26 +12,65 @@ import { on } from '../data.js';
 import { actorSummary } from '../actors-core.js';
 import {
   allActors, getActor, searchActors, enrich, videosOf, ageOf, isFavActor, toggleFavActor, photoOf,
-  localCountOf, localCountsReady, refreshLocalCounts, syncIndex, loadTagList, actorsWithTag,
+  localCountOf, isHeadshot, localCountsReady, refreshLocalCounts, syncIndex, loadTagList, actorsWithTag,
 } from '../actors.js';
 import { openDetail } from './detail.js';
 import { bindSearch, cardHTML } from './feed.js';
 import { toggleFav } from '../favorites.js';
 import { showHome } from './home.js';
 import { activeRegion, syncRegionToggles } from './region.js';
+import { bindSwipeBack, slideOut, settle } from './nav.js';
 
 const PAGE = 40;
 const initial = (a) => (a.display || '?').replace(/[^\p{L}\p{N}]/gu, '').slice(0, 1) || '?';
 
 /** 出演者のタブ・お気に入りなど、出演者のページをたどり始めたページ。どのタブを選んだ表示にするかに使う */
 export let actorFrom = '#actors';
-let trail = []; // 戻り先 [{ hash, reopen }]。reopen は、動画の詳細から来たときにその詳細を開き直す
+let trail = []; // 戻り先 [{ hash, reopen, snap, top }]。reopen は、動画の詳細から来たときにその詳細を開き直す。snap / top は前の出演者のページの写しと位置
+let restoreTop = 0; // 戻って描き直すときのスクロール位置
+let pushed = false; // 次の描画は、先へ進んだもの（右から入ってくる動きをつける）
+
+/** 直前の移動が、出演者のページへ進むものだったか（一度読むと消える） */
+export const takePush = () => { const p = pushed; pushed = false; return p; };
+
+const layer = () => $('#view-actor');
+
+/** いまの出演者のページの写しを、層のすぐ下に置く（次のページがこの上に重なる。戻るときに下に見える） */
+function makeSnapshot() {
+  const el = layer();
+  const snap = el.cloneNode(true);
+  snap.removeAttribute('id');
+  for (const x of snap.querySelectorAll('[id]')) x.removeAttribute('id');
+  snap.classList.remove('moving');
+  snap.classList.add('snapshot');
+  snap.setAttribute('aria-hidden', 'true');
+  snap.inert = true;
+  el.before(snap);
+  snap.scrollTop = el.scrollTop;
+  return snap;
+}
+
+/** 出演者のページを離れたら、たどった写しを片づける */
+export function dropSnapshots() {
+  for (const x of document.querySelectorAll('.actor-layer.snapshot')) x.remove();
+  for (const t of trail) t.snap = null;
+}
+
+/** 層の下に見えているもの（前の出演者の写し。なければ、開いた元のページ） */
+export function underActor() {
+  const prev = trail[trail.length - 1];
+  return (prev && prev.snap) || document.querySelector('.tab-page:not(.hidden)');
+}
 
 /** 出演者のページへ移る（タブの切り替えと同じく、履歴に積まない） */
 export function gotoActor(id, reopen) {
   const from = location.hash || '#actors';
-  if (!/^#actor\//.test(from)) { actorFrom = from; trail = []; }
-  trail.push({ hash: from, reopen });
+  let snap = null, top = 0;
+  if (!/^#actor\//.test(from)) { actorFrom = from; dropSnapshots(); trail = []; }
+  else { snap = makeSnapshot(); top = layer().scrollTop; }
+  trail.push({ hash: from, reopen, snap, top });
+  restoreTop = 0;
+  pushed = true;
   history.replaceState(history.state, '', `${location.pathname}${location.search}#actor/${id}`);
   dispatchEvent(new HashChangeEvent('hashchange'));
 }
@@ -52,7 +91,7 @@ export const actorIdFromHash = () => {
 
 export const photoHTML = (a) => {
   const photo = photoOf(a);
-  return photo ? `<img src="${esc(photo)}" loading="lazy" referrerpolicy="no-referrer" alt="">` : `<span class="av-ph">${esc(initial(a))}</span>`;
+  return photo ? `<img${isHeadshot(a) ? ' class="headshot"' : ''} src="${esc(photo)}" loading="lazy" referrerpolicy="no-referrer" alt="">` : `<span class="av-ph">${esc(initial(a))}</span>`;
 };
 
 const heartHTML = (a) => {
@@ -84,7 +123,7 @@ export function bindAvatarFallback(root) {
     if (!box) return;
     const a = getActor(+box.dataset.av);
     const next = a && a.profile && a.profile.photo && img.getAttribute('src') !== a.profile.photo ? a.profile.photo : '';
-    if (next) { img.src = next; return; }
+    if (next) { img.classList.remove('headshot'); img.src = next; return; }
     const ph = document.createElement('span');
     ph.className = 'av-ph';
     ph.textContent = a ? initial(a) : '?';
@@ -354,7 +393,7 @@ export function renderActorPage(id) {
       </div>
       <div class="section-title">出演作品</div>
       ${p.full ? '' : '<div class="note" id="ap-loading">出演作を照合しています…</div>'}
-      <div class="grid" id="ap-grid">${vids.slice(0, PER_ROW_GRID).map((v, i) => cardHTML(v, i)).join('')}</div>
+      <div class="grid ap-grid" id="ap-grid">${vids.slice(0, PER_ROW_GRID).map((v, i) => cardHTML(v, i)).join('')}</div>
       ${p.full && !vids.length ? '<div class="state">手元の動画に、この人の出演作は見つかりませんでした。「名前で動画を探す」を試してください</div>' : ''}
       ${vids.length > PER_ROW_GRID ? `<div class="state"><small>先頭の ${PER_ROW_GRID} 本を表示（全 ${vids.length.toLocaleString()} 本）</small></div>` : ''}
     `;
@@ -362,45 +401,13 @@ export function renderActorPage(id) {
     root._vids = vids;
   };
   draw(a);
+  layer().scrollTop = restoreTop;
+  restoreTop = 0;
   // 出演作の照合材料と、代表画像・タグを取って描き直す
   enrich(id, 'full').then((cur) => { if (cur && actorIdFromHash() === id) draw(cur); }).catch(() => {
     const l = $('#ap-loading');
     if (l) l.textContent = '通信できませんでした。あとでもう一度開いてください';
   });
-}
-
-/** 画面のどこからでも、右へ払うと戻る（指に合わせて画面がずれ、一定以上か勢いがあれば戻る） */
-function bindSwipeBack(view, onBack) {
-  let start = null, dx = 0, locked = false;
-  const reset = (animate) => {
-    view.style.transition = animate ? 'transform .2s' : '';
-    view.style.transform = '';
-    start = null; locked = false; dx = 0;
-  };
-  view.addEventListener('touchstart', (e) => {
-    reset(false);
-    if (e.touches.length === 1) start = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() };
-  }, { passive: true });
-  view.addEventListener('touchmove', (e) => {
-    if (!start) return;
-    const x = e.touches[0].clientX - start.x, y = e.touches[0].clientY - start.y;
-    if (!locked) {
-      if (Math.abs(x) < 10 && Math.abs(y) < 10) return;
-      if (x <= 0 || Math.abs(y) > x * 0.8) { start = null; return; } // 縦のスクロールや左向きは、そのまま
-      locked = true;
-    }
-    if (e.cancelable) e.preventDefault();
-    dx = Math.max(0, x);
-    view.style.transform = `translateX(${dx}px)`;
-  }, { passive: false });
-  view.addEventListener('touchend', () => {
-    if (!start || !locked) return reset(false);
-    const go = dx > view.clientWidth * 0.33 || (dx > 50 && Date.now() - start.t < 300);
-    if (!go) return reset(true);
-    reset(false);
-    onBack();
-  });
-  view.addEventListener('touchcancel', () => reset(true));
 }
 
 export function initActorPage({ onBack }) {
@@ -423,7 +430,21 @@ export function initActorPage({ onBack }) {
     const card = e.target.closest('.card');
     if (card && root._vids) openDetail(root._vids[+card.dataset.i], { list: root._vids, index: +card.dataset.i });
   });
-  $('#actor-back').onclick = onBack;
-  bindSwipeBack($('#view-actor'), onBack);
+  // ‹ 戻る・右スワイプ: 層を右へ出してから、前のページへ移る
+  let leaving = false;
+  const leave = async (from = 0) => {
+    if (leaving) return;
+    leaving = true;
+    const under = underActor();
+    await slideOut(layer(), under, from);
+    const prev = trail[trail.length - 1];
+    restoreTop = prev ? prev.top : 0;
+    onBack(); // ここで route が前のページを出す
+    prev?.snap?.remove();
+    settle(layer(), under);
+    leaving = false;
+  };
+  $('#actor-back').onclick = () => leave();
+  bindSwipeBack(layer(), { getUnder: underActor, onBack: leave });
   on('favactors', () => syncHearts(root));
 }
