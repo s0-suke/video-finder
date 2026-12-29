@@ -34,13 +34,13 @@ export function missingVideo(key, row = {}) {
 // 途中まで見た動画は、サムネイルの下に見た割合の線を出す
 function progressBar(key) {
   const p = progressOf(key);
-  return p ? `<span class="progress"><i style="width:${Math.min(100, (p.pos / p.dur) * 100).toFixed(1)}%"></i></span>` : '';
+  return p ? `<span class="seen-bar"><i style="width:${Math.min(100, (p.pos / p.dur) * 100).toFixed(1)}%"></i></span>` : '';
 }
 
 /** 再生位置が変わったら、画面にあるカードの線を合わせる（ミニプレイヤーで見ている間も） */
 on('position', (key) => {
   for (const c of document.querySelectorAll(`.card[data-key="${CSS.escape(key)}"]`)) {
-    c.querySelector('.thumb .progress')?.remove();
+    c.querySelector('.thumb .seen-bar')?.remove();
     c.querySelector('.thumb')?.insertAdjacentHTML('beforeend', progressBar(key));
   }
 });

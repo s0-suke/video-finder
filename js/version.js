@@ -6,9 +6,16 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.50.2';
+export const VERSION = '1.50.3';
 
 export const CHANGELOG = [
+  {
+    version: '1.50.3',
+    date: '2026-12-30',
+    items: [
+      '見た割合の線がサムネイルに表示されていなかったのを直しました',
+    ],
+  },
   {
     version: '1.50.2',
     date: '2026-12-30',
