@@ -16,6 +16,9 @@ export function nameCandidates(title) {
   return [...out];
 }
 
+/** タグが人名の形（大文字で始まる語が 2〜3 語）か。1 語のタグはジャンル名と区別できないので使わない */
+export const isNameTag = (t) => /^\p{Lu}[\p{L}\p{M}.’'-]*( \p{Lu}[\p{L}\p{M}.’'-]*){1,2}$/u.test(String(t || '').trim());
+
 const norm = (s) => String(s || '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 
 /** ThePornDB の検索結果から、候補と名前が完全に一致する男性を選ぶ。なければ null */

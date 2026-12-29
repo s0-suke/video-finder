@@ -18,18 +18,29 @@ import { openDetail } from './detail.js';
 import { bindSearch, cardHTML } from './feed.js';
 import { toggleFav } from '../favorites.js';
 import { showHome } from './home.js';
+import { activeRegion, syncRegionToggles } from './region.js';
 
 const PAGE = 40;
 const initial = (a) => (a.display || '?').replace(/[^\p{L}\p{N}]/gu, '').slice(0, 1) || '?';
 
-/** 出演者のページへ移る直前のページ（'#actors' / '#favs' / '#home' など）。戻る先と、どのタブを選んだ表示にするかに使う */
+/** 出演者のタブ・お気に入りなど、出演者のページをたどり始めたページ。どのタブを選んだ表示にするかに使う */
 export let actorFrom = '#actors';
+let trail = []; // 戻り先 [{ hash, reopen }]。reopen は、動画の詳細から来たときにその詳細を開き直す
 
 /** 出演者のページへ移る（タブの切り替えと同じく、履歴に積まない） */
-export function gotoActor(id) {
-  if (!/^#actor\//.test(location.hash)) actorFrom = location.hash || '#actors';
+export function gotoActor(id, reopen) {
+  const from = location.hash || '#actors';
+  if (!/^#actor\//.test(from)) { actorFrom = from; trail = []; }
+  trail.push({ hash: from, reopen });
   history.replaceState(history.state, '', `${location.pathname}${location.search}#actor/${id}`);
   dispatchEvent(new HashChangeEvent('hashchange'));
+}
+
+/** 出演者のページから 1 つ戻る。{ hash: 移る先, reopen: 移ったあとに呼ぶ（なければ undefined） } */
+export function actorBack() {
+  const prev = trail.pop();
+  if (prev) return prev;
+  return { hash: /^#actor\//.test(actorFrom) ? '#actors' : actorFrom };
 }
 
 export const actorIdFromHash = () => {
@@ -39,7 +50,7 @@ export const actorIdFromHash = () => {
 
 // ───────────── グリッドの部品 ─────────────
 
-const photoHTML = (a) => {
+export const photoHTML = (a) => {
   const photo = photoOf(a);
   return photo ? `<img src="${esc(photo)}" loading="lazy" referrerpolicy="no-referrer" alt="">` : `<span class="av-ph">${esc(initial(a))}</span>`;
 };
@@ -65,7 +76,7 @@ export function actorCardHTML(a) {
 }
 
 /** 写真が読み込めなかったら、公式サイトの写真・出演作のサムネイルの順にやり直し、それも読めなければ頭文字にする */
-function bindAvatarFallback(root) {
+export function bindAvatarFallback(root) {
   root.addEventListener('error', (e) => {
     const img = e.target;
     if (!img || img.tagName !== 'IMG') return;
@@ -189,7 +200,7 @@ export function mountActorGrid(container) {
 
 const AF_KEY = 'actorFilters';
 const af = (() => { try { return { mode: 'all', tag: 0, sort: 'count', ...JSON.parse(localStorage.getItem(AF_KEY) || '{}') }; } catch { return { mode: 'all', tag: 0, sort: 'count' }; } })();
-if (!['all', 'fav', 'named', 'overseas'].includes(af.mode)) af.mode = 'all';
+if (!['all', 'fav', 'named'].includes(af.mode)) af.mode = 'all';
 af.q = '';
 const saveAf = () => { try { const { q, ...rest } = af; localStorage.setItem(AF_KEY, JSON.stringify(rest)); } catch { /* 保存できなくても動く */ } };
 
@@ -203,10 +214,10 @@ let sortedByCount = false; // 手元の本数で並べたか（初めて数え�
 function computeActors() {
   let r = searchActors(af.q, { minCount: 1 });
   if (af.mode === 'fav') r = r.filter((a) => isFavActor(a.id));
+  const overseas = activeRegion() === 'overseas';
+  r = r.filter((a) => !!a.overseas === overseas);
   if (af.mode === 'named') r = r.filter((a) => !a.anonymous); // 「172cm60kg20歳」のような名前のない出演者を除く
-  if (af.mode === 'overseas') r = r.filter((a) => a.overseas);
-  else if (af.mode !== 'fav') r = r.filter((a) => !a.overseas);
-  if (af.tag && tagSet && af.mode !== 'overseas') r = r.filter((a) => tagSet.has(a.id));
+  if (af.tag && tagSet && !overseas) r = r.filter((a) => tagSet.has(a.id));
   if (af.sort === 'name') r = [...r].sort((a, b) => a.display.localeCompare(b.display, 'ja'));
   else r = [...r].sort((a, b) => (localCountOf(b) || 0) - (localCountOf(a) || 0) || b.count - a.count); // 手元の本数順
   return r;
@@ -214,24 +225,26 @@ function computeActors() {
 
 function renderActorChips() {
   const chip = (f, attrs, label) => `<button class="chip ${f ? 'on' : ''}" ${attrs}>${label}</button>`;
+  const overseas = activeRegion() === 'overseas'; // 名前の有無・体型タグは国内の出演者の分類
   $('#actors-chips').innerHTML =
-    chip(af.mode === 'all' && !af.tag, 'data-reset', 'すべて') +
+    chip(af.mode !== 'fav' && (overseas || (af.mode === 'all' && !af.tag)), 'data-reset', 'すべて') +
     chip(af.mode === 'fav', 'data-mode="fav"', '♥ お気に入り') +
-    chip(af.mode === 'named', 'data-mode="named"', '名前あり') +
-    (af.mode === 'overseas' || allActors().some((a) => a.overseas) ? chip(af.mode === 'overseas', 'data-mode="overseas"', '海外') : '') +
-    tags.map((t) => chip(af.tag === t.id, `data-tag="${t.id}"`, esc(t.name))).join('');
+    (overseas ? '' : chip(af.mode === 'named', 'data-mode="named"', '名前あり') +
+      tags.map((t) => chip(af.tag === t.id, `data-tag="${t.id}"`, esc(t.name))).join(''));
   const on = $('#actors-chips .chip.on:not([data-reset])');
   if (on) on.scrollIntoView({ inline: 'center', block: 'nearest' });
+  $('#actor-sort').textContent = af.sort === 'name' ? '名前順' : '作品数順';
+  $('#actor-sort').setAttribute('aria-label', `並び順を切り替え（いまは${af.sort === 'name' ? '名前順' : '作品数順'}）`);
+  syncRegionToggles();
 }
 
 function renderActorList() {
   dirty = false;
   sortedByCount = localCountsReady();
   const rows = computeActors();
-  const loadingTag = af.tag && !tagSet;
+  const loadingTag = af.tag && !tagSet && activeRegion() !== 'overseas';
   renderActorChips();
-  $('#actors-meta').innerHTML = `<span>${loadingTag ? '調べています…' : `${rows.length.toLocaleString()} 人`}</span>` +
-    `<button class="cond" data-sort>並び順: ${af.sort === 'name' ? '名前順' : '作品数順'}</button>`;
+  $('#actors-meta').innerHTML = `<span>${loadingTag ? '調べています…' : `${rows.length.toLocaleString()} 人`}</span>`;
   actorsGrid.setRows(loadingTag ? [] : rows, !allActors().length ? '' : af.mode === 'fav' ? 'お気に入りの出演者はまだいません。出演者の ♡ を押すと追加されます' : '見つかりません');
 }
 
@@ -264,12 +277,12 @@ function initActors() {
     if (b.dataset.mode) { af.mode = af.mode === b.dataset.mode ? 'all' : b.dataset.mode; saveAf(); return renderActorList(); }
     if (b.dataset.tag) pickTag(+b.dataset.tag);
   };
-  $('#actors-meta').onclick = (e) => {
-    if (!e.target.closest('[data-sort]')) return;
+  $('#actor-sort').onclick = () => {
     af.sort = af.sort === 'name' ? 'count' : 'name';
     saveAf();
     renderActorList();
   };
+  on('region', () => { if (location.hash === '#actors') { renderActorList(); window.scrollTo(0, 0); } else dirty = true; });
   on('actors', () => { if (location.hash !== '#actors') dirty = true; });
   // 本数を数え直したら、次に開いたとき並べ直す。初めて数えたときは、すぐ並べ直す
   on('actorcounts', () => { if (location.hash !== '#actors') dirty = true; else if (!sortedByCount && af.sort === 'count') renderActorList(); });
@@ -339,7 +352,7 @@ export function renderActorPage(id) {
         <button class="btn" type="button" data-act="search-words">名前で動画を探す</button>
         ${cur.link ? `<a class="btn" href="${esc(cur.link)}" target="_blank" rel="noopener noreferrer">${cur.overseas ? 'ThePornDB' : 'otokoki'} で見る ↗</a>` : ''}
       </div>
-      <div class="section-title">手元の出演作</div>
+      <div class="section-title">出演作品</div>
       ${p.full ? '' : '<div class="note" id="ap-loading">出演作を照合しています…</div>'}
       <div class="grid" id="ap-grid">${vids.slice(0, PER_ROW_GRID).map((v, i) => cardHTML(v, i)).join('')}</div>
       ${p.full && !vids.length ? '<div class="state">手元の動画に、この人の出演作は見つかりませんでした。「名前で動画を探す」を試してください</div>' : ''}
@@ -354,6 +367,40 @@ export function renderActorPage(id) {
     const l = $('#ap-loading');
     if (l) l.textContent = '通信できませんでした。あとでもう一度開いてください';
   });
+}
+
+/** 画面のどこからでも、右へ払うと戻る（指に合わせて画面がずれ、一定以上か勢いがあれば戻る） */
+function bindSwipeBack(view, onBack) {
+  let start = null, dx = 0, locked = false;
+  const reset = (animate) => {
+    view.style.transition = animate ? 'transform .2s' : '';
+    view.style.transform = '';
+    start = null; locked = false; dx = 0;
+  };
+  view.addEventListener('touchstart', (e) => {
+    reset(false);
+    if (e.touches.length === 1) start = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() };
+  }, { passive: true });
+  view.addEventListener('touchmove', (e) => {
+    if (!start) return;
+    const x = e.touches[0].clientX - start.x, y = e.touches[0].clientY - start.y;
+    if (!locked) {
+      if (Math.abs(x) < 10 && Math.abs(y) < 10) return;
+      if (x <= 0 || Math.abs(y) > x * 0.8) { start = null; return; } // 縦のスクロールや左向きは、そのまま
+      locked = true;
+    }
+    if (e.cancelable) e.preventDefault();
+    dx = Math.max(0, x);
+    view.style.transform = `translateX(${dx}px)`;
+  }, { passive: false });
+  view.addEventListener('touchend', () => {
+    if (!start || !locked) return reset(false);
+    const go = dx > view.clientWidth * 0.33 || (dx > 50 && Date.now() - start.t < 300);
+    if (!go) return reset(true);
+    reset(false);
+    onBack();
+  });
+  view.addEventListener('touchcancel', () => reset(true));
 }
 
 export function initActorPage({ onBack }) {
@@ -377,5 +424,6 @@ export function initActorPage({ onBack }) {
     if (card && root._vids) openDetail(root._vids[+card.dataset.i], { list: root._vids, index: +card.dataset.i });
   });
   $('#actor-back').onclick = onBack;
+  bindSwipeBack($('#view-actor'), onBack);
   on('favactors', () => syncHearts(root));
 }

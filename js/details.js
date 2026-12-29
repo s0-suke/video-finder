@@ -2,10 +2,11 @@
 //
 // 公開する関数（detail.js / main.js から使う。名前と引数は変えないこと）
 //   init()                                        起動時に 1 回呼ばれる
-//   mountDetails(container, video, { onTag, onStudio, onActor })
+//   mountDetails(container, video, { onTag, onStudio, onActor, onPerformers })
 //       詳細シートの container に、説明文・画像・出演者/ジャンルなどを非同期で描画する。
 //       タグ的なものを押したら onTag(文字列) を、スタジオを押したら onStudio(studioKey) を、
 //       出演者を押したら onActor(名前, 名前で検索するときの語) を呼ぶ（なければ onTag）。
+//       onPerformers があれば、出演者はチップに出さず、名前の配列を onPerformers に渡す（詳細シートが丸いアイコンで出す）。
 //
 // 情報源
 //   1. otokoki.net（WordPress。CORS 可）… 品番 → タイトルの順に検索し、品番またはタイトルの一致を確かめてから使う。
@@ -34,7 +35,7 @@ const JUNK_IMAGE = /favicon|vidara|firestream|dood|streamtape|mixdrop|filemoon|\
 
 export function init() {}
 
-export function mountDetails(container, video, { onTag, onStudio, onActor } = {}) {
+export function mountDetails(container, video, { onTag, onStudio, onActor, onPerformers } = {}) {
   if (!container || !video) return;
   container.innerHTML = skeletonHTML();
   container.classList.add('dt-root');
@@ -47,7 +48,13 @@ export function mountDetails(container, video, { onTag, onStudio, onActor } = {}
   const update = () => {
     if (oto === undefined || (oto === null && src === undefined)) return;
     try {
-      render(container, video, merge(video, oto, src || [], pre), { onTag, onStudio, onActor });
+      const info = merge(video, oto, src || [], pre);
+      if (onPerformers) {
+        info.groups = info.groups.filter((g) => g.label !== '出演者');
+        const cast = oto && oto.groups.find((g) => g.label === '出演者');
+        if (cast) onPerformers(cast.items);
+      }
+      render(container, video, info, { onTag, onStudio, onActor });
     } catch (e) {
       console.warn('details:', e);
       container.innerHTML = '';

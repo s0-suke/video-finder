@@ -1,16 +1,18 @@
 // 海外の動画の出演者を、ThePornDB で照合する
 //
 // - トークンは利用者が設定画面で入れ、この端末の IndexedDB にだけ保存する（リポジトリ・バックアップには入れない）
-// - 対象は site-kinds.js で performers のある掲載元の、新しい側 MAX_POSTS 件。タイトルに名前が入っている掲載元だけ
+// - 対象は、収集している海外の掲載元の全部の投稿。件数の上限はない（問い合わせた名前は残すので、2 回目からは速い）
+// - 順番: ① タグにある人名（多いものから） → ② タイトルの人名らしい部分（新しい投稿から）
+// - 動画の詳細を開いたときは、その動画の名前を先に問い合わせる（matchVideo）
 // - 投稿に perf（名前の配列）を付け、出演者タブの行（id は負の数。overseas: true）を作る
 
 import * as db from './db.js';
 import { state, rebuildAsync, emit, forgetPost } from './data.js';
-import { siteKind } from './site-kinds.js';
-import { replaceOverseasActors, countOverseasVideos } from './actors.js';
+import { siteRegion } from './site-kinds.js';
+import { replaceOverseasActors, countOverseasVideos, getActor } from './actors.js';
 import { normName } from './actor-match-core.js';
 import { registerSettingsSection } from './ui/settings.js';
-import { nameCandidates, pickPerformer } from './performers-core.js';
+import { nameCandidates, pickPerformer, isNameTag } from './performers-core.js';
 import { safeUrl } from './matching.js';
 import { sleep, toast, esc } from './util.js';
 
@@ -18,7 +20,8 @@ const API = 'https://api.theporndb.net/performers';
 const MAX_POSTS = new URLSearchParams(location.search).has('dev') ? 30 : 3000;
 const DELAY_MS = 800;
 const RETRY_MS = 5 * 60 * 1000;
-const BATCH = 20;
+const BATCH = 40; // 何件問い合わせるごとに、結果を画面に反映するか
+const ON_DEMAND_MAX = 12;
 
 let running = false;
 let failedAt = 0;
@@ -32,9 +35,38 @@ const setStatus = (s) => {
 };
 
 const targets = () => {
-  const sites = new Set(state.sites.filter((s) => s.enabled && siteKind(s).performers).map((s) => s.id));
-  return [...state.posts.values()].filter((p) => sites.has(p.siteId)).sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, MAX_POSTS);
+  const sites = new Set(state.sites.filter((s) => s.enabled && siteRegion(s) === 'overseas').map((s) => s.id));
+  const posts = [...state.posts.values()].filter((p) => sites.has(p.siteId)).sort((a, b) => (a.date < b.date ? 1 : -1));
+  return posts.slice(0, MAX_POSTS);
 };
+
+let cache = null; // 問い合わせた名前 -> 結果（いなければ null）。全件の照合と、詳細を開いたときの照合で共有する
+const loadCache = async () => cache || (cache = await db.kvGet('tpdbNames', {}));
+
+const namesIn = (post) => [...new Set([...(post.tags || []).filter(isNameTag), ...nameCandidates(post.title)])];
+
+/** 問い合わせ済みの結果を投稿に付けて保存し、出演者の行を作り直す。done の投稿は、タイトルまで照合済みにする */
+async function apply(posts, done = new Set()) {
+  const names = await loadCache();
+  const rows = [];
+  for (const post of posts) {
+    const latest = state.posts.get(post.key); // 収集で行が差し替わっていたら、最新の行に付ける
+    if (!latest) continue;
+    const found = [...new Set(namesIn(latest).map((c) => names[c] && names[c].name).filter(Boolean))];
+    const perf = [...new Set([...(latest.perf || []), ...found])];
+    const finished = latest.perfDone || done.has(latest.key);
+    if (perf.length === (latest.perf || []).length && finished === !!latest.perfDone) continue;
+    Object.assign(latest, { perf, perfDone: finished });
+    rows.push(latest);
+  }
+  await db.kvSet('tpdbNames', names);
+  if (rows.length) {
+    await db.putAll('posts', rows);
+    rows.forEach(forgetPost);
+    if (await rebuildAsync()) emit('data');
+  }
+  await publishActors(names);
+}
 
 // 照合済みの投稿から、出演者タブの行を作り直す
 async function publishActors(names) {
@@ -70,54 +102,76 @@ export async function matchPerformers() {
   if (running || !navigator.onLine || Date.now() - failedAt < RETRY_MS) return;
   running = true;
   const gen = generation;
+  let pending = 0; // まだ反映していない問い合わせの数
   try {
     const token = await db.kvGet('tpdbToken', '');
     if (!token) return;
-    const todo = targets().filter((p) => !p.perfDone);
-    const names = await db.kvGet('tpdbNames', {});
-    if (!todo.length) {
-      await publishActors(names); // 収集で増えた動画のぶん、本数を数え直す
-      return setStatus('照合済みです');
-    }
-    let batch = [];
-    const flush = async () => {
-      if (!batch.length) return;
-      // 照合中に消えた投稿は書き戻さない
-      const rows = batch.filter((p) => state.posts.get(p.key) === p);
-      batch = [];
-      await db.kvSet('tpdbNames', names);
-      await db.putAll('posts', rows);
-      rows.forEach(forgetPost);
-      if (await rebuildAsync()) emit('data');
-      await publishActors(names);
+    const names = await loadCache();
+    const posts = targets();
+    const ask = async (c) => {
+      names[c] = await lookup(token, c);
+      pending++;
+      await sleep(DELAY_MS);
     };
-    for (let i = 0; i < todo.length; i++) {
-      const post = todo[i];
-      const found = [];
-      for (const c of nameCandidates(post.title)) {
-        if (!(c in names)) {
-          names[c] = await lookup(token, c);
-          await sleep(DELAY_MS);
-        }
-        if (gen !== generation) return;
-        if (names[c] && !found.includes(names[c].name)) found.push(names[c].name);
-      }
-      // 収集で行が差し替わっていたら、最新の行に付ける
-      const latest = state.posts.get(post.key);
-      if (!latest) continue;
-      Object.assign(latest, { perf: found, perfDone: true });
-      batch.push(latest);
-      setStatus(`照合中 ${i + 1}/${todo.length} 本`);
-      if (batch.length >= BATCH) await flush();
+
+    // ① タグの名前（多いものから）
+    const tagCount = new Map();
+    for (const p of posts) for (const t of p.tags || []) if (isNameTag(t) && !(t in names)) tagCount.set(t, (tagCount.get(t) || 0) + 1);
+    const tags = [...tagCount].sort((a, b) => b[1] - a[1]).map(([t]) => t);
+    for (let i = 0; i < tags.length; i++) {
+      if (!(tags[i] in names)) await ask(tags[i]);
+      if (gen !== generation) return;
+      setStatus(`タグの名前を照合中 ${i + 1}/${tags.length} 人`);
+      if (pending >= BATCH) { pending = 0; await apply(posts); }
     }
-    await flush();
+    await apply(posts);
+    pending = 0;
+
+    // ② タイトルの名前（新しい投稿から）
+    const todo = posts.filter((p) => !p.perfDone);
+    let batch = [];
+    const done = new Set();
+    for (let i = 0; i < todo.length; i++) {
+      for (const c of namesIn(todo[i])) {
+        if (!(c in names)) await ask(c);
+        if (gen !== generation) return;
+      }
+      batch.push(todo[i]);
+      done.add(todo[i].key);
+      setStatus(`タイトルを照合中 ${i + 1}/${todo.length} 本`);
+      if (pending >= BATCH) { pending = 0; await apply(batch, done); batch = []; }
+    }
+    if (batch.length) await apply(batch, done);
     setStatus('照合済みです');
   } catch (e) {
     failedAt = Date.now();
     setStatus(e.status === 401 || e.status === 403 ? 'トークンが受け付けられません' : '通信できませんでした。あとで自動的に再開します');
+    if (pending) await apply(targets()).catch(() => {});
   } finally {
     running = false;
   }
+}
+
+/** 開いた動画の出演者を先に照合する（全件の照合が追いついていない人も、すぐ出せるように）。新しく分かった人がいれば true */
+export async function matchVideo(video) {
+  if (!video || !navigator.onLine) return false;
+  const token = await db.kvGet('tpdbToken', '');
+  if (!token) return false;
+  const posts = video.sources.map((s) => state.posts.get(s.key)).filter(Boolean);
+  const names = await loadCache();
+  const list = [...new Set(posts.flatMap(namesIn))];
+  let found = false;
+  let asked = 0;
+  try {
+    for (const c of list) {
+      if (c in names) { found = found || (!!names[c] && !getActor(-names[c].id)); continue; }
+      if (asked++ >= ON_DEMAND_MAX) break;
+      names[c] = await lookup(token, c);
+      found = found || !!names[c];
+    }
+  } catch { /* 通信できなければ、分かっている分だけ */ }
+  if (found || asked) await apply(posts);
+  return found;
 }
 
 export async function init() {
@@ -129,7 +183,7 @@ export async function init() {
     render(el) {
       // 入力欄は置かず prompt() で受ける（iPhone アプリ版の設定画面は、ボタンと文だけを読み取って描く）
       el.innerHTML = `
-        <div class="status" data-status>${esc(status || (saved ? 'トークンは保存済みです' : 'API トークンを入れると、justthegays.com の出演者を照合します'))}</div>
+        <div class="status" data-status>${esc(status || (saved ? 'トークンは保存済みです' : 'API トークンを入れると、海外の動画の出演者を照合します'))}</div>
         <div class="btn-row">
           <button class="btn" data-act="save">${saved ? 'トークンを変える' : 'トークンを入力'}</button>
           <button class="btn danger" data-act="delete" style="margin-left:auto">トークンを消す</button>

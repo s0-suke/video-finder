@@ -11,7 +11,7 @@ import * as db from './db.js';
 import { filters } from './ui/home.js';
 import { recentKeys } from './history.js';
 import { isFav, toggleFav } from './favorites.js';
-import { isSheetOpen, miniPlayer } from './ui/sheet.js';
+import { isSheetOpen, miniPlayer, closeSheet, closeMini } from './ui/sheet.js';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function until(fn, ms = 6000) {
@@ -121,6 +121,23 @@ export async function runSelftest() {
     return `国内 ${count()} / 海外 ${abroad}`;
   });
 
+  await check('国内 / 海外の切り替えは出演者タブと共通で、並び順も切り替えられる', async () => {
+    const seg = $('#home-region');
+    if (seg.hidden) return '海外の掲載元なし';
+    seg.querySelector('[data-region="overseas"]').click();
+    await tab('actors');
+    assert($('#actors-region [data-region="overseas"]').classList.contains('on'), '出演者タブが海外になっていない');
+    $('#actors-region [data-region="japan"]').click();
+    await wait(300);
+    const before = $('#actor-sort').textContent;
+    $('#actor-sort').click();
+    await wait(300);
+    assert($('#actor-sort').textContent !== before, '並び順が切り替わらない');
+    $('#actor-sort').click();
+    await tab('home');
+    assert(seg.querySelector('[data-region="japan"]').classList.contains('on'), 'ホームが国内に戻っていない');
+  });
+
   await check('ホーム: カードのハートでお気に入りを付け外しできる', async () => {
     const q = $('#home-grid .qfav');
     assert(q, 'ハートがない');
@@ -141,6 +158,26 @@ export async function runSelftest() {
     history.back();
     await until(() => !isSheetOpen(), 3000);
     assert(!isSheetOpen() || miniPlayer(), '詳細が閉じない');
+  });
+
+  await check('詳細: 左右のスワイプで前後の動画に切り替わる', async () => {
+    const { openDetail } = await import('./ui/detail.js');
+    const list = state.videos.slice(0, 2);
+    openDetail(list[0], { list, index: 0 });
+    const title = () => $('#sheet h2').textContent;
+    const swipe = (from, to) => {
+      const el = $('#sheet h2');
+      const at = (x) => new Touch({ identifier: 1, target: el, clientX: x, clientY: 300 });
+      const fire = (type, x, end) => el.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches: end ? [] : [at(x)], changedTouches: [at(x)] }));
+      fire('touchstart', from); fire('touchmove', to); fire('touchend', to, true);
+    };
+    swipe(300, 100);
+    assert(title() === list[1].title, '左へ払っても次の動画にならない');
+    swipe(100, 300);
+    assert(title() === list[0].title, '右へ払っても前の動画に戻らない');
+    closeSheet();
+    await until(() => !isSheetOpen(), 3000);
+    closeMini();
   });
 
   await check('詳細: 同じスタジオの動画が一番下に、下へ無限スクロールで並ぶ', async () => {

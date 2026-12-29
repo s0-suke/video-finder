@@ -6,8 +6,7 @@
 //   - 詳細情報:    details.js の mountDetails(container, video, { onTag, onStudio })
 //
 // 再生・お気に入りはサムネイルのすぐ下（同じ動画の情報の近くに置く）。
-// 前後の動画への移動（‹ 前へ / 次へ ›、関連動画からは ‹ 戻る）は片手で届くよう下端に固定したバーに置く。
-// シートの高さは一定にして、動画を切り替えてもボタンの位置が動かないようにする。
+// 前後の動画へは左右のスワイプで移る。関連動画・出演者の動画から開いたときは、右へ払うか上の ‹ 戻る で元の動画へ。
 
 import { esc, fmtDate, bindThumbFallback } from '../util.js';
 import { state, on, isNew, regionOf } from '../data.js';
@@ -20,6 +19,7 @@ import { releaseSpan, releaseLabel } from '../release.js';
 import { openSheet, afterClose, miniPlayer, expandMini, closeMini } from './sheet.js';
 import { showHome } from './home.js';
 import { gotoActor } from './actors.js';
+import { mountCast } from './cast.js';
 import { findActor } from '../actors.js';
 import { track, usageContext, currentSurface } from '../analytics.js';
 
@@ -39,12 +39,12 @@ function go(step) {
   if (!nav) return;
   const i = nav.index + step;
   if (i < 0 || i >= nav.list.length) return;
-  openDetail(nav.list[i], { list: nav.list, index: i, src: 'step' });
+  openDetail(nav.list[i], { list: nav.list, index: i, src: 'step', slide: step });
 }
 
 function goBack() {
   const prev = back.pop();
-  if (prev) openDetail(prev.video, { ...(prev.nav || {}), keepBack: true });
+  if (prev) openDetail(prev.video, { ...(prev.nav || {}), keepBack: true, slide: -1 });
 }
 
 // 同じスタジオの動画（新しい順。自分自身と同じタイトルは除く）。詳細の一番下に、下へ無限スクロールで並べる（動画をたどる入口）
@@ -85,6 +85,49 @@ function mountRelated(el, sheetEl, list) {
   new IntersectionObserver((es) => { if (es[0].isIntersecting && shown < list.length) more(); }, { root: sheetEl, rootMargin: '600px' }).observe(end);
 }
 
+// 左右スワイプで前後の動画へ（左へ払うと次、右へ払うと前。関連動画から来たときは戻る）。指に合わせて画面がずれる。
+// 横にスクロールする部品の上では使わない
+const NO_SWIPE = '.dt-carousel, .tags, .cast-row, .perf-row, .hero iframe, .dt-root [class*="gallery"]';
+
+function canSwipe(dir) {
+  if (dir < 0) return back.length > 0 || !!(nav && nav.index > 0);
+  return !!(nav && nav.index < nav.list.length - 1);
+}
+
+function bindSideSwipe(el) {
+  let start = null, dx = 0, locked = false;
+  const reset = (animate) => {
+    el.style.transition = animate ? 'transform .2s' : '';
+    el.style.transform = '';
+    start = null; locked = false; dx = 0;
+  };
+  el.addEventListener('touchstart', (e) => {
+    reset(false);
+    if (e.touches.length === 1 && !e.target.closest(NO_SWIPE)) start = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() };
+  }, { passive: true });
+  el.addEventListener('touchmove', (e) => {
+    if (!start) return;
+    const x = e.touches[0].clientX - start.x, y = e.touches[0].clientY - start.y;
+    if (!locked) {
+      if (Math.abs(x) < 10 && Math.abs(y) < 10) return;
+      if (Math.abs(y) > Math.abs(x) * 0.8) { start = null; return; } // 縦のスクロールは、そのまま
+      locked = true;
+    }
+    if (e.cancelable) e.preventDefault();
+    dx = x;
+    el.style.transform = `translateX(${canSwipe(x < 0 ? 1 : -1) ? x : x * 0.2}px)`; // 先がなければ、少ししか動かさない
+  }, { passive: false });
+  el.addEventListener('touchend', () => {
+    if (!start || !locked) return reset(false);
+    const dir = dx < 0 ? 1 : -1;
+    const far = Math.abs(dx) > 70 || (Math.abs(dx) > 40 && Date.now() - start.t < 250);
+    if (!far || !canSwipe(dir)) return reset(true);
+    reset(false);
+    if (dir < 0 && back.length) goBack(); else go(dir);
+  });
+  el.addEventListener('touchcancel', () => reset(true));
+}
+
 // opts.list / opts.index を渡すと、その並びで前後の動画へ移れる。
 // opts.keepBack は「戻る」で開いたとき（戻り先の積み重ねを消さない）
 // スタジオの表示: 親があれば「親 › 子」（どちらも押すとそのスタジオで絞り込む。親を押すと子の動画も出る）
@@ -113,8 +156,9 @@ export function openDetail(video, opts = {}) {
 
   const related = relatedList(video);
   const el = document.createElement('div');
-  el.className = 'detail';
+  el.className = 'detail' + (opts.slide ? (opts.slide > 0 ? ' from-right' : ' from-left') : '');
   el.innerHTML = `
+    ${back.length || opts.fromRelated ? '<button class="back-btn detail-back" type="button" data-act="back">‹ 戻る</button>' : ''}
     <div class="hero" data-role="hero">${video.thumb
       ? `<img src="${esc(video.thumb)}" referrerpolicy="no-referrer" alt="">`
       : `<div class="ph">${esc(video.studio || video.title.slice(0, 16))}</div>`}</div>
@@ -129,6 +173,7 @@ export function openDetail(video, opts = {}) {
       <span>掲載 ${esc(fmtDate(video.date))}</span>
       ${releaseSpan(video)}
     </div>
+    <div class="cast-row hidden" data-role="cast"></div>
     <div data-role="details"></div>
     ${video.tags.length ? `<div class="tags">${video.tags.map((t) => `<button class="tag" data-q="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : ''}
     <div class="section-title">掲載サイト（${video.sources.length}）</div>
@@ -140,25 +185,34 @@ export function openDetail(video, opts = {}) {
           ${s.link ? `<a class="btn" href="${esc(s.link)}" target="_blank" rel="noopener noreferrer">サイトで開く ↗</a>` : ''}
         </div>
       </div>`).join('')}
+    <div data-role="cast-videos"></div>
     ${relatedHTML(video, related)}
-    ${back.length || opts.fromRelated || nav ? `
-    <div class="detail-bar">
-      ${back.length || opts.fromRelated
-        ? '<button class="btn nav-btn wide" data-act="back" aria-label="前の動画に戻る">‹ 戻る</button>'
-        : `<button class="btn nav-btn wide" data-step="-1" aria-label="前の動画" ${nav.index > 0 ? '' : 'disabled'}>‹ 前へ</button>`}
-      <span class="detail-pos">${nav ? `${(nav.index + 1).toLocaleString()} / ${nav.list.length.toLocaleString()}` : ''}</span>
-      ${nav ? `<button class="btn nav-btn wide" data-step="1" aria-label="次の動画" ${nav.index < nav.list.length - 1 ? '' : 'disabled'}>次へ ›</button>` : '<span class="nav-spacer"></span>'}
-    </div>` : ''}
   `;
   const hero = el.querySelector('[data-role="hero"]');
   el.querySelector('[data-role="fav"]').appendChild(favButton(video));
+  // 出演者のページへ。戻ると、この動画の詳細を同じ位置で開き直す
+  const toActor = (id) => {
+    const opts = { list: nav && nav.list, index: nav && nav.index, src: 'back' };
+    const sheetNow = el.closest('.sheet');
+    const top = sheetNow ? sheetNow.scrollTop : 0;
+    const prevBack = back;
+    afterClose(() => gotoActor(id, () => {
+      openDetail(video, opts);
+      back = prevBack;
+      const s = document.querySelector('#sheet');
+      if (s) s.scrollTop = top;
+    }));
+  };
+  const toName = (name) => afterClose(() => showHome({ q: name, region: regionOf(video) }));
+  const cast = mountCast(el, video, { onPerson: toActor, onSearch: toName });
   mountDetails(el.querySelector('[data-role="details"]'), video, {
+    onPerformers: (names) => cast.addNames(names),
     onTag: (t) => afterClose(() => showHome({ q: t, region: regionOf(video) })),
     onStudio: (key) => afterClose(() => showHome({ studio: key })),
     // 出演者データベースにいる人なら、その人のページ（出演作の一覧）へ。いなければ、名前で動画を探す
     onActor: (name, q) => {
       const a = findActor(name);
-      afterClose(() => (a ? gotoActor(a.id) : showHome({ q: q || name, region: regionOf(video) })));
+      if (a) toActor(a.id); else toName(q || name);
     },
   });
 
@@ -189,22 +243,9 @@ export function openDetail(video, opts = {}) {
       return openDetail(next, { fromRelated: true });
     }
     if (e.target.closest('[data-act="back"]')) return goBack();
-    const step = e.target.closest('[data-step]');
-    if (step) go(+step.dataset.step);
   });
 
-  // 左右スワイプで前後の動画へ（横スクロールする部品の上では使わない）
-  let sx = null, sy = 0;
-  el.addEventListener('touchstart', (e) => {
-    sx = e.target.closest('.dt-carousel, .tags, .hero iframe, .detail-bar, .dt-root [class*="gallery"]') ? null : e.touches[0].clientX;
-    sy = e.touches[0].clientY;
-  }, { passive: true });
-  el.addEventListener('touchend', (e) => {
-    if (sx == null || !nav) return;
-    const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
-    if (Math.abs(dx) > 70 && Math.abs(dy) < 50) go(dx < 0 ? 1 : -1);
-    sx = null;
-  });
+  bindSideSwipe(el);
 
   bindThumbFallback(el); // 関連動画のサムネイルが読めないとき
   const sheetEl = openSheet(el, { tall: true });

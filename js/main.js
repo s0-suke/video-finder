@@ -18,10 +18,11 @@ import { initSheet, hide as hideSheet } from './ui/sheet.js';
 import { initSettings, openSettings } from './ui/settings.js';
 import { initTabbar, pageOf, switchHash, renderTabs } from './ui/tabbar.js';
 import { initLayout } from './ui/layout.js';
+import { initRegion } from './ui/region.js';
 import { openHome, filters } from './ui/home.js';
 import { openHistory } from './ui/history-view.js';
 import { openFavs, favSegment } from './ui/favs.js';
-import { openActors, renderActorPage, initActorPage, actorIdFromHash, actorFrom } from './ui/actors.js';
+import { openActors, renderActorPage, initActorPage, actorIdFromHash, actorBack } from './ui/actors.js';
 
 // 開いているページだけを表示する。ページは URL のハッシュで決まる（ui/tabbar.js の pageOf）
 const PAGES = { home: '#view-home', actors: '#view-actors', history: '#view-history', favs: '#view-favs', actor: '#view-actor', settings: '#view-settings' };
@@ -93,7 +94,12 @@ async function boot() {
   initSettings();
   initTabbar();
   initLayout();
-  initActorPage({ onBack: () => switchHash(actorFrom && pageOf(actorFrom) !== 'actor' ? actorFrom : '#actors') });
+  initRegion();
+  initActorPage({ onBack: () => {
+    const { hash, reopen } = actorBack();
+    switchHash(hash);
+    if (reopen) reopen();
+  } });
   on('progress', () => {
     $('#progress').classList.toggle('on', crawl.running);
     // 初回の全件取得中は一覧の上に進み具合を出す

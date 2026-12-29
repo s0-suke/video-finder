@@ -223,10 +223,10 @@ header.top .chips { margin-top: 0; padding: 0 12px; }
 .top-search { padding: 0 12px 8px; }
 .tabbar { display: flex; }
 .tabbar button {
-  flex: 1; background: none; border: 0; padding: 6px 0 4px; color: var(--muted); position: relative;
-  display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 10px;
+  flex: 1; background: none; border: 0; min-height: 48px; padding: 0; color: var(--muted); position: relative;
+  display: flex; align-items: center; justify-content: center;
 }
-.tabbar svg { width: 23px; height: 23px; }
+.tabbar svg { width: 26px; height: 26px; }
 .tabbar button.on { color: var(--accent); }
 .tabbar button.on svg { fill: rgba(139,124,246,.18); }
 .tab-badge {
@@ -255,24 +255,12 @@ header.top .chips { margin-top: 0; padding: 0 12px; }
 .kv .crumb { color: var(--muted); font-size: 13px; }
 
 /* ---- 詳細シート: 高さ一定・下端に操作バー ---- */
-.sheet.tall { height: 92vh; padding-bottom: 0; }
+.sheet.tall { height: 92vh; padding-bottom: calc(16px + var(--safe-bottom)); }
 .detail .hero .ph { display: grid; place-items: center; height: 100%; padding: 12px; text-align: center; background: linear-gradient(135deg, #2a2540, #1c1c22); color: var(--muted); font-size: 15px; font-weight: 600; }
-.detail-bar {
-  position: sticky; bottom: 0; z-index: 3; display: flex; gap: 8px; align-items: center;
-  margin: 18px -16px 0; padding: 10px 16px calc(10px + var(--safe-bottom));
-  background: rgba(24,24,27,.96); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-  border-top: 1px solid var(--border);
-}
-.detail-bar .btn { height: 48px; }
 .detail-actions { display: flex; gap: 8px; margin-top: 12px; }
 .detail-actions .btn { height: 48px; }
 .detail-actions .play-main { flex: 1; justify-content: center; font-size: 16px; font-weight: 600; text-decoration: none; }
 .detail-actions .play-main:disabled { background: var(--surface-2); border-color: var(--border); color: var(--muted); opacity: 1; }
-.detail-bar { justify-content: space-between; }
-.detail-bar .nav-btn { min-width: 96px; justify-content: center; font-size: 15px; }
-.detail-bar .nav-btn:disabled { opacity: .3; }
-.detail-bar .detail-pos { font-size: 12px; color: var(--muted); margin: 0; text-align: center; }
-.detail-bar .nav-spacer { min-width: 96px; }
 
 /* 件数の横の条件チップ */
 .meta-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -292,10 +280,8 @@ details.more[open] summary { margin-bottom: 4px; }
 /* 中身が短くても操作バーをシートの下端に置く（sticky は中身がはみ出したときだけ効くため） */
 .sheet.tall { display: flex; flex-direction: column; }
 .sheet.tall > .detail { flex: 1 0 auto; display: flex; flex-direction: column; }
-.sheet.tall > .detail > .detail-bar { margin-top: auto; }
 /* 横向きの iPhone では、バーを固定せずプレイヤーの操作部に重ねない */
 @media (orientation: landscape) and (max-height: 500px) {
-  .detail-bar { position: static; }
 }
 .cond { height: 32px; padding: 0 12px; border-radius: 16px; }
 
@@ -350,11 +336,26 @@ header.top .top-search { padding-bottom: 8px; }
 .av img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; display: block; }
 .av-ph { color: var(--muted); font-size: 20px; font-weight: 700; }
 .av-lg { width: 84px; height: 84px; }
+
+/* 詳細シートの出演者（ui/cast.js） */
+.cast-row { display: flex; gap: 10px; overflow-x: auto; margin: 12px 0 4px; scrollbar-width: none; }
+.cast-row::-webkit-scrollbar, .perf-row::-webkit-scrollbar { display: none; }
+.cast { flex: none; width: 68px; background: none; border: 0; padding: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.av-cast { width: 60px; height: 60px; }
+.cast-name { font-size: 11px; line-height: 1.25; text-align: center; color: var(--text); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.perf-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 18px 0 8px; }
+.perf-head .section-title { margin: 0; min-width: 0; }
+.perf-head .link { flex: none; padding: 8px 0; margin: -8px 0; }
+.perf-row { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; }
+.perf-row .rel { flex: none; width: 44%; max-width: 220px; }
+.tags:empty { display: none; }
 .heart-btn { flex: none; width: 44px; height: 44px; background: none; border: 0; color: var(--muted); font-size: 22px; line-height: 1; }
 .heart-btn.on { color: #ff5a7a; }
 
 /* 出演者の詳細ページ */
+#view-actor { min-height: 100vh; touch-action: pan-y; } /* 画面のどこからでも右へ払って戻れる（ui/actors.js） */
 #view-actor .page { padding-top: 0; }
+#ap-grid { margin: 0 -12px; } /* ホームの一覧と同じ左右の余白にする（.page と .grid の余白が重なるので） */
 .ap-head { display: flex; align-items: center; gap: 14px; padding: 4px 0 8px; }
 .ap-title { flex: 1; min-width: 0; }
 .ap-title h1 { font-size: 22px; margin: 0 0 4px; display: block; }
@@ -393,3 +394,20 @@ html.cols-1 .cols-toggle .ic-two { display: none; }
 .seg button { flex: 1; height: 36px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font-size: 14px; font-weight: 600; }
 .seg button.on { background: var(--accent); color: #fff; }
 #home-chips:empty { display: none; }
+
+/* 詳細シートの左右スワイプ（ui/detail.js） */
+.sheet { overflow-x: hidden; }
+.detail { touch-action: pan-y; }
+.detail.from-right { animation: detail-from-right .2s ease-out; }
+.detail.from-left { animation: detail-from-left .2s ease-out; }
+@keyframes detail-from-right { from { transform: translateX(40%); opacity: .3; } }
+@keyframes detail-from-left { from { transform: translateX(-40%); opacity: .3; } }
+.detail-back { align-self: flex-start; padding: 0; min-height: 36px; }
+
+/* 国内 / 海外の切り替えと並び順（検索欄の右。ui/region.js） */
+.region-toggle { flex: none; display: flex; height: 38px; padding: 3px; border-radius: 19px; background: var(--surface); border: 1px solid var(--border); }
+.region-toggle[hidden] { display: none; }
+.region-toggle button { border: 0; border-radius: 16px; background: none; color: var(--muted); padding: 0 8px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.region-toggle button.on { background: var(--accent); color: var(--accent-text); }
+.sort-btn { flex: none; height: 38px; padding: 0 10px; border-radius: 19px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 13px; white-space: nowrap; }
+.top-search .search { min-width: 0; }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { nameCandidates, pickPerformer } from '../js/performers-core.js';
+import { nameCandidates, pickPerformer, isNameTag } from '../js/performers-core.js';
 
 test('タイトルから人名の候補を抜き出す', () => {
   const c = nameCandidates('Sean Ford with Jordan Stark');
@@ -18,4 +18,11 @@ test('名前が完全に一致する男性だけを採る', () => {
   ];
   assert.deepEqual(pickPerformer('Sean Ford', list), { id: 3, name: 'sean ford', slug: 's', photo: 't' });
   assert.equal(pickPerformer('Jordan Stark', list), null);
+});
+
+test('isNameTag: 2〜3 語の人名の形だけ（1 語のジャンル名は使わない）', () => {
+  assert.ok(isNameTag('Brock Magnus'));
+  assert.ok(isNameTag('PJ Knox'));
+  assert.ok(!isNameTag('Anal'));
+  assert.ok(!isNameTag('Young/Twink'));
 });

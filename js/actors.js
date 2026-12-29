@@ -67,7 +67,7 @@ export function findActor(name) {
   const w = norm(name);
   if (!w) return null;
   for (const a of sorted) {
-    if (norm(a.display) === w || (a.aliases || []).some((x) => norm(x) === w)) return a;
+    if (norm(a.display) === w || norm(a.name) === w || (a.aliases || []).some((x) => norm(x) === w)) return a;
   }
   return null;
 }
@@ -296,8 +296,8 @@ export function refreshLocalCounts() {
     .finally(() => { counting = null; refreshLocalCounts(); });
 }
 
-async function countAll() {
-  countsStale = false;
+/** 国内の出演者全員ぶんの判定をまとめて作る。返す関数は 動画 -> 出ている人の id の Set */
+function domesticMatcher() {
   const byCode = new Map(), byTitle = new Map();
   const push = (map, k, id) => { const l = map.get(k); if (l) l.push(id); else map.set(k, [id]); };
   const jp = [...state.actors.values()].filter((a) => !a.overseas);
@@ -306,19 +306,38 @@ async function countAll() {
     for (const k of (a.profile && a.profile.tkeys) || []) push(byTitle, k, a.id);
   }
   const byName = nameIndex(jp.filter((a) => !a.anonymous).map((a) => ({ id: a.id, names: [a.display, ...(a.aliases || [])] })), isSharedName);
-  const next = new Map();
-  const videos = state.videos;
-  let at = Date.now();
-  for (const v of videos) {
+  return (v) => {
     const ids = regionOf(v) !== 'overseas' ? byName(v.sources.map((s) => s.title || ''), v.tags) : new Set();
     for (const s of v.sources) {
       if (s.code) for (const id of byCode.get(normalizeCode(s.code)) || []) ids.add(id);
       if (byTitle.size) for (const id of byTitle.get(releaseTitleKey(s.title || '')) || []) ids.add(id);
     }
-    for (const id of ids) next.set(id, (next.get(id) || 0) + 1);
+    return ids;
+  };
+}
+
+async function countAll() {
+  countsStale = false;
+  const idsOf = domesticMatcher();
+  const next = new Map();
+  const videos = state.videos;
+  let at = Date.now();
+  for (const v of videos) {
+    for (const id of idsOf(v)) next.set(id, (next.get(id) || 0) + 1);
     if (Date.now() - at > 12) { await sleep(0); at = Date.now(); } // 画面を固めない
   }
   return next;
+}
+
+/** この動画に出ている出演者（出演者データベースにいる人）。出演作の多い順 */
+export function performersOf(video) {
+  if (!video) return [];
+  if (regionOf(video) === 'overseas') {
+    const names = overseasNamesOf(video);
+    return sorted.filter((a) => a.overseas && names.has(matchName(a.name)));
+  }
+  const ids = domesticMatcher()(video);
+  return sorted.filter((a) => ids.has(a.id));
 }
 
 // ───────────── 体型・特徴タグでの絞り込み ─────────────

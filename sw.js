@@ -46,6 +46,8 @@ const SHELL = [
   './js/selftest.js',
   './js/ui/sheet.js',
   './js/ui/detail.js',
+  './js/ui/cast.js',
+  './js/ui/region.js',
   './js/ui/filters.js',
   './js/ui/settings.js',
   './js/ui/home.js',
