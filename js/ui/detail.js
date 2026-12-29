@@ -36,16 +36,16 @@ on('release', (key) => {
 let nav = null; // { list, index }
 let back = []; // [{ video, nav }]
 
-function go(step) {
+function go(step, slide = step) {
   if (!nav) return;
   const i = nav.index + step;
   if (i < 0 || i >= nav.list.length) return;
-  openDetail(nav.list[i], { list: nav.list, index: i, src: 'step', slide: step });
+  openDetail(nav.list[i], { list: nav.list, index: i, src: 'step', slide });
 }
 
-function goBack() {
+function goBack(slide = -1) {
   const prev = back.pop();
-  if (prev) openDetail(prev.video, { ...(prev.nav || {}), keepBack: true, slide: -1 });
+  if (prev) openDetail(prev.video, { ...(prev.nav || {}), keepBack: true, slide });
 }
 
 // 同じスタジオの動画（新しい順。自分自身と同じタイトルは除く）。詳細の一番下に、下へ無限スクロールで並べる（動画をたどる入口）
@@ -95,9 +95,32 @@ function canSwipe(dir) {
   return !!(nav && nav.index < nav.list.length - 1);
 }
 
+// 払った先の動画（左右のスワイプ中に、隣に見せる）
+function neighbor(dir) {
+  if (dir < 0 && back.length) return back[back.length - 1].video;
+  return nav && nav.list[nav.index + dir];
+}
+
+/** 隣の動画の仮の画面（画像とタイトルだけ）を、dir の側に並べる。指に付いて一緒に動く */
+function sidePage(el, dir) {
+  const v = neighbor(dir);
+  if (!v) return null;
+  const page = document.createElement('div');
+  page.className = `side-page ${dir > 0 ? 'next' : 'prev'}`;
+  page.setAttribute('aria-hidden', 'true');
+  page.style.top = `${el.closest('.sheet').scrollTop}px`; // 読み進めた位置でも、画面の上に見えるように
+  page.innerHTML = `<div class="hero">${v.thumb ? `<img src="${esc(v.thumb)}" referrerpolicy="no-referrer" alt="">` : `<div class="ph">${esc(v.studio || v.title.slice(0, 16))}</div>`}</div>
+    <div class="side-button">▶ 再生</div>
+    <div class="side-title">${esc(v.title)}</div>`;
+  el.appendChild(page);
+  return page;
+}
+
 function bindSideSwipe(el) {
-  let start = null, dx = 0, locked = false;
+  let start = null, dx = 0, locked = false, side = null, sideDir = 0;
+  const dropSide = () => { side?.remove(); side = null; sideDir = 0; };
   const reset = (animate) => {
+    if (!animate) dropSide();
     el.style.transition = animate ? 'transform .2s' : '';
     el.style.transform = '';
     start = null; locked = false; dx = 0;
@@ -119,6 +142,8 @@ function bindSideSwipe(el) {
     }
     if (e.cancelable) e.preventDefault();
     dx = x;
+    const dir = x < 0 ? 1 : -1;
+    if (dir !== sideDir) { dropSide(); sideDir = dir; side = canSwipe(dir) ? sidePage(el, dir) : null; }
     el.style.transform = `translateX(${canSwipe(x < 0 ? 1 : -1) ? x : x * 0.2}px)`; // 先がなければ、少ししか動かさない
   }, { passive: false });
   el.addEventListener('touchend', () => {
@@ -126,15 +151,17 @@ function bindSideSwipe(el) {
     const dir = dx < 0 ? 1 : -1;
     const far = Math.abs(dx) > 70 || (Math.abs(dx) > 40 && Date.now() - start.t < 250);
     if (!far || !canSwipe(dir)) return reset(true);
-    const move = () => { if (dir < 0 && back.length) goBack(); else go(dir); };
+    // 隣を見せながら来たときは、次の画面は入り直しの動きなしで差し替える
+    const move = () => { const slide = side ? 0 : undefined; if (dir < 0 && back.length) goBack(slide); else go(dir, slide); };
     start = null; locked = false;
     // 今の内容を画面の外へ送り出してから、次の内容を反対側から入れる
     if (!el.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) { reset(false); return move(); }
-    const out = el.animate([{ transform: `translateX(${dx}px)` }, { transform: `translateX(${dir > 0 ? '-100%' : '100%'})`, opacity: 0.4 }], { duration: 130, easing: 'ease-in', fill: 'forwards' });
+    const away = (el.offsetWidth + 32) * -dir; // 32: シートの左右の余白。隣の画面がちょうど正面に来る
+    const out = el.animate([{ transform: `translateX(${dx}px)` }, { transform: `translateX(${away}px)` }], { duration: 180, easing: 'cubic-bezier(.32,.72,0,1)', fill: 'forwards' });
     let done = false;
     const next = () => { if (done) return; done = true; move(); out.cancel(); el.style.transform = ''; };
     out.onfinish = next;
-    setTimeout(next, 220); // 画面が裏に回っていると onfinish が来ないことがある
+    setTimeout(next, 260); // 画面が裏に回っていると onfinish が来ないことがある
   });
   el.addEventListener('touchcancel', () => reset(true));
 }

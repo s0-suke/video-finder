@@ -409,7 +409,12 @@ html.cols-1 .cols-toggle .ic-two { display: none; }
 
 /* 詳細シートの左右スワイプ（ui/detail.js） */
 .sheet { overflow-x: hidden; }
-.detail { touch-action: pan-y; }
+.detail { touch-action: pan-y; position: relative; }
+.side-page { position: absolute; width: 100%; padding-top: 52px; pointer-events: none; }
+.side-page.next { left: calc(100% + 32px); }
+.side-page.prev { right: calc(100% + 32px); }
+.side-button { height: 44px; margin: 12px 56px 0 0; border-radius: 12px; background: var(--accent); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 600; }
+.side-title { margin-top: 12px; font-size: 17px; font-weight: 600; line-height: 1.4; }
 .detail.from-right { animation: detail-from-right .2s ease-out; }
 .detail.from-left { animation: detail-from-left .2s ease-out; }
 @keyframes detail-from-right { from { transform: translateX(40%); opacity: .3; } }

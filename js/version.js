@@ -6,9 +6,14 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.41.0';
+export const VERSION = '1.42.0';
 
 export const CHANGELOG = [
+  {
+    version: '1.42.0',
+    date: '2026-12-30',
+    items: ['詳細を左右に払うと、隣の動画の画像とタイトルが指に付いて一緒に入ってくるようにしました'],
+  },
   {
     version: '1.41.0',
     date: '2026-12-30',

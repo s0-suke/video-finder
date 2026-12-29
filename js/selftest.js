@@ -390,6 +390,31 @@ export async function runSelftest() {
     await tab('actors');
   });
 
+  if (window.TouchEvent && window.Touch) await check('詳細: 左へ払うと隣の動画が指に付いて見え、次の動画に変わる', async () => {
+    await tab('home');
+    window.scrollTo(0, 0);
+    await wait(300);
+    const list = state.videos.slice(0, 3);
+    openDetail(list[0], { list, index: 0 });
+    await wait(700);
+    const el = $('#sheet .detail');
+    const touch = (type, x) => {
+      const p = new Touch({ identifier: 1, target: el, clientX: x, clientY: 400 });
+      el.dispatchEvent(new TouchEvent(type, { touches: type === 'touchend' ? [] : [p], changedTouches: [p], bubbles: true, cancelable: true }));
+    };
+    touch('touchstart', 300);
+    touch('touchmove', 270);
+    touch('touchmove', 100);
+    assert($('#sheet .side-page.next'), '隣の画面が出ない');
+    touch('touchend', 100);
+    await wait(700);
+    assert($('#sheet').dataset.key === list[1].key, '次の動画にならない');
+    assert(!$('.side-page'), '仮の画面が残っている');
+    closeSheet();
+    await wait(700);
+    await tab('actors');
+  });
+
   await check('出演者: ♥ でお気に入りに付け外しでき、詳細ページを開ける', async () => {
     await until(() => $('#actors-list .ag-card'), 3000);
     const card = $('#actors-list .ag-card');
