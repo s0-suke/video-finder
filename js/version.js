@@ -6,9 +6,16 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.33.0';
+export const VERSION = '1.33.1';
 
 export const CHANGELOG = [
+  {
+    version: '1.33.1',
+    date: '2026-12-30',
+    items: [
+      'iPhone が端末の保存場所との接続を閉じると、国内の出演者一覧などが「通信できませんでした」になって保存できない不具合を直しました',
+    ],
+  },
   {
     version: '1.33.0',
     date: '2026-12-30',

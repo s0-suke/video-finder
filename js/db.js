@@ -15,8 +15,15 @@ const DB_NAME = 'video-finder';
 const DB_VERSION = 4;
 
 let db;
+let opening = null; // 開いている途中の約束（同時に 2 回開かない）
 
 export function openDB() {
+  if (db) return Promise.resolve(db);
+  if (!opening) opening = connect().finally(() => { opening = null; });
+  return opening;
+}
+
+function connect() {
   return new Promise((resolve, reject) => {
     const r = indexedDB.open(DB_NAME, DB_VERSION);
     r.onupgradeneeded = (e) => {
@@ -42,7 +49,9 @@ export function openDB() {
     r.onsuccess = () => {
       db = r.result;
       // 別のタブで新しい版が開かれたら、こちらの接続を閉じて相手の更新を妨げない
-      db.onversionchange = () => { db.close(); location.reload(); };
+      db.onversionchange = () => { db.close(); db = null; location.reload(); };
+      // iPhone（WebKit）は、裏に回したときなどに接続を勝手に閉じることがある。次に使うときに開き直す
+      db.onclose = () => { db = null; };
       resolve(db);
     };
     r.onerror = () => reject(r.error);
@@ -51,43 +60,53 @@ export function openDB() {
   });
 }
 
-export const store = (name, mode = 'readonly') => db.transaction(name, mode).objectStore(name);
-export const req = (r) => new Promise((resolve, reject) => { r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
+/** 自動テスト用: 接続を閉じる（iPhone が勝手に閉じたときのまね） */
+export const dropConnection = () => { if (db) db.close(); };
 
-export const getAll = (name) => req(store(name).getAll());
-export const get = (name, key) => req(store(name).get(key));
-export const put = (name, row) => req(store(name, 'readwrite').put(row));
-export const del = (name, key) => req(store(name, 'readwrite').delete(key));
-export const clear = (name) => req(store(name, 'readwrite').clear());
+const lost = (e) => e && (e.name === 'InvalidStateError' || e.name === 'UnknownError' || /closing|connection.*lost/i.test(e.message || ''));
 
-export function putAll(name, rows) {
-  return new Promise((resolve, reject) => {
-    const t = db.transaction(name, 'readwrite');
-    const s = t.objectStore(name);
-    for (const row of rows) s.put(row);
-    t.oncomplete = resolve;
-    t.onerror = () => reject(t.error);
-    t.onabort = () => reject(t.error || new Error('保存が中断されました（容量不足の可能性）'));
-  });
+/** fn(db) を実行する。接続が閉じられていたら開き直して、もう一度だけやり直す（fn はやり直しても同じ結果になる操作にする） */
+async function run(fn) {
+  const d = await openDB();
+  try {
+    return await fn(d);
+  } catch (e) {
+    if (!lost(e)) throw e;
+    try { d.close(); } catch { /* 閉じ済み */ }
+    if (db === d) db = null;
+    return fn(await openDB());
+  }
 }
+
+const req = (r) => new Promise((resolve, reject) => { r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
+const one = (name, mode, op) => run((d) => req(op(d.transaction(name, mode).objectStore(name))));
+
+/** 1 回の保存でまとめて書く */
+const batch = (name, op, aborted) => run((d) => new Promise((resolve, reject) => {
+  const t = d.transaction(name, 'readwrite');
+  op(t.objectStore(name));
+  t.oncomplete = () => resolve();
+  t.onerror = () => reject(t.error);
+  t.onabort = () => reject(t.error || new Error(aborted));
+}));
+
+export const getAll = (name) => one(name, 'readonly', (s) => s.getAll());
+export const get = (name, key) => one(name, 'readonly', (s) => s.get(key));
+export const put = (name, row) => one(name, 'readwrite', (s) => s.put(row));
+/** 自動採番の追加。返り値は割り当てられた id */
+export const add = (name, row) => one(name, 'readwrite', (s) => s.add(row));
+export const del = (name, key) => one(name, 'readwrite', (s) => s.delete(key));
+export const clear = (name) => one(name, 'readwrite', (s) => s.clear());
+
+export const putAll = (name, rows) => batch(name, (s) => { for (const row of rows) s.put(row); }, '保存が中断されました（容量不足の可能性）');
 
 /** 複数のキーを 1 回の保存で消す */
-export function deleteKeys(name, keys) {
-  return new Promise((resolve, reject) => {
-    const t = db.transaction(name, 'readwrite');
-    const s = t.objectStore(name);
-    for (const k of keys) s.delete(k);
-    t.oncomplete = resolve;
-    t.onerror = () => reject(t.error);
-    t.onabort = () => reject(t.error || new Error('削除が中断されました'));
-  });
-}
+export const deleteKeys = (name, keys) => batch(name, (s) => { for (const k of keys) s.delete(k); }, '削除が中断されました');
 
 export async function deleteByIndex(name, index, value) {
-  const s = store(name, 'readwrite');
-  const keys = await req(s.index(index).getAllKeys(value));
-  for (const k of keys) s.delete(k);
+  const keys = await one(name, 'readonly', (s) => s.index(index).getAllKeys(value));
+  await deleteKeys(name, keys);
 }
 
-export const kvGet = (k, def) => req(store('kv').get(k)).then((v) => (v === undefined ? def : v));
-export const kvSet = (k, v) => req(store('kv', 'readwrite').put(v, k));
+export const kvGet = (k, def) => one('kv', 'readonly', (s) => s.get(k)).then((v) => (v === undefined ? def : v));
+export const kvSet = (k, v) => one('kv', 'readwrite', (s) => s.put(v, k));

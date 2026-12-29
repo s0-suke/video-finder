@@ -52,6 +52,16 @@ export async function runSelftest() {
   $('#home-chips [data-all]').click();
   await until(() => cards('#home-grid') > 0, 10000);
 
+  await check('端末の保存: 接続が閉じられても開き直して読み書きできる', async () => {
+    db.dropConnection();
+    await db.kvSet('selftest', 1);
+    db.dropConnection();
+    assert((await db.kvGet('selftest', 0)) === 1, '読み書きできない');
+    db.dropConnection();
+    await db.putAll('kv', []);
+    await db.del('kv', 'selftest');
+  });
+
   await check('5 つのタブが並んでいる', () => {
     const tabs = $$('#tabbar [data-tab]').map((b) => b.dataset.tab).join(',');
     assert(tabs === 'home,actors,history,favs,settings', `タブ: ${tabs}`);

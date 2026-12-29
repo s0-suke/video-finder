@@ -383,7 +383,7 @@ export async function addSite(input, { verify = true } = {}) {
   const site = { url, name: u.hostname, enabled: true, status: null, count: 0, backfillDone: false, backfillPage: 1 };
   // ブラウザから取得できるか確認
   if (verify) await (siteKind(url).sitemap ? sitemapNumbers(url) : wpGet(url, siteKind(url).type, { per_page: 1, _fields: 'id' }));
-  site.id = await db.req(db.store('sites', 'readwrite').add(site));
+  site.id = await db.add('sites', site);
   state.sites.push(site);
   return site;
 }
