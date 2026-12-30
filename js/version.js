@@ -6,9 +6,16 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.53.2';
+export const VERSION = '1.53.3';
 
 export const CHANGELOG = [
+  {
+    version: '1.53.3',
+    date: '2026-12-30',
+    items: [
+      '出演者のページと「他の動画」の照合を速くしました',
+    ],
+  },
   {
     version: '1.53.2',
     date: '2026-12-30',

@@ -78,11 +78,18 @@ export function nameIndex(entries, shared = () => false) {
   };
 }
 
-/** 1 人分の nameIndex。当たるかを返す関数。探せる名前がなければ null */
+/** 1 人分の判定（nameIndex と同じ結果）。当たるかを返す関数。探せる名前がなければ null */
 export function nameMatcher(names, shared = () => false) {
-  if (!nameTerms(names, shared).tags.length) return null;
-  const find = nameIndex([{ id: 1, names }], shared);
-  return (titles, videoTags) => find(titles, videoTags).size > 0;
+  const { tags, words } = nameTerms(names, shared);
+  if (!tags.length) return null;
+  const tagSet = new Set(tags);
+  // 1 人だけなら、本文を 1 文字ずつ調べるより indexOf で探すほうがずっと速い（全件の照合は画面を開くたびに走る）
+  const inText = (text, w) => {
+    for (let i = text.indexOf(w); i >= 0; i = text.indexOf(w, i + 1)) if (boundedAt(text, w, i)) return true;
+    return false;
+  };
+  return (titles, videoTags = []) => videoTags.some((t) => tagSet.has(normCached(t)))
+    || titles.some((title) => { const text = normCached(title); return words.some((w) => inText(text, w)); });
 }
 
 /** 海外の動画に出ている人名の候補（正規化済み）。タイトルの人名らしい部分・タグ・照合した名前 */
