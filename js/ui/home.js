@@ -174,8 +174,8 @@ function showPill() {
 /** 引っ張って新着を確認して、結果を知らせる */
 async function refresh() {
   if (!navigator.onLine) return toast('インターネットに接続されていません');
-  if (crawl.running) return toast('収集中です');
-  const { n, text } = await collectWithResult();
+  // 収集中なら、輪を出したままその終わりを待って知らせる
+  const { n, text } = await collectWithResult({ join: true });
   toast(text);
   if (n && location.hash === '#home' && window.scrollY < 300 && !isSheetOpen()) render({ keepScroll: true });
 }

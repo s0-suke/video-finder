@@ -6,9 +6,19 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.53.3';
+export const VERSION = '1.54.0';
 
 export const CHANGELOG = [
+  {
+    version: '1.54.0',
+    date: '2026-12-30',
+    items: [
+      'サイトを削除しても、ほかのサイトの収集は続くようにしました',
+      '収集中に追加したサイトは、順番待ちにして続けて集めます',
+      '収集中に引っ張って更新すると、終わりまで待って結果を知らせます',
+      '収集の途中でアプリを閉じたあとに「収集中」の表示が残らないようにしました',
+    ],
+  },
   {
     version: '1.53.3',
     date: '2026-12-30',

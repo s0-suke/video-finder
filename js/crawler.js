@@ -25,7 +25,7 @@ export const crawl = { running: false, added: 0, generation: 0 };
 // 収集中にサイトの削除や収集データの削除が起きたら、走っている収集を打ち切るための目印
 class Aborted extends Error {}
 const checkAlive = (site, gen) => {
-  if (gen !== crawl.generation || !state.sites.includes(site)) throw new Aborted();
+  if (gen !== crawl.generation || site.removed || !state.sites.includes(site)) throw new Aborted();
 };
 
 // 開発用: URL に ?dev を付けると、各サイト 1 ページ目だけ取って全件取得はしない
@@ -38,6 +38,8 @@ const LEGACY_DEFAULTS = ['https://gayvidsclub.com/', 'https://poapan.xyz/', 'htt
 
 export async function initCrawler() {
   for (const t of await db.getAll('terms')) termCache.set(t.key, t.name);
+  // 収集の途中でアプリが終了すると「収集中」の表示が残るので、直しておく
+  for (const s of state.sites) if (s.status && /^(収集中|順番待ち)/.test(s.status)) s.status = '中断（次回続きから）';
   // 既定サイトの登録に失敗しても、起動は続ける（次の起動でもう一度試す）
   try { await seedDefaultSites(); } catch (e) { console.warn('既定のサイトを登録できませんでした', e); }
 }
@@ -177,6 +179,7 @@ async function crawlPages(site, start, { stopWhenKnown, track, maxPage = Infinit
       changed.push(p);
     }
     if (changed.length) await db.putAll('posts', changed);
+    checkAlive(site, gen); // 保存の間に削除されたサイトを、書き戻さない
     site.count = (site.count || 0) + rows.length - known;
     if (track) site.backfillPage = Math.max(site.backfillPage || 1, page);
     await saveSite(site);
@@ -290,24 +293,38 @@ async function crawlSite(site, { full = false } = {}) {
     site.status = 'エラー: ' + e.message;
     site.error = true;
   }
+  if (site.removed) return;
   site.lastRun = new Date().toISOString();
   await saveSite(site);
   emit('progress');
 }
 
-/** 収集して、結果を知らせる文にする（手で始めたとき用）。収集中なら何もせず null */
-export async function collectWithResult(opts = {}) {
-  if (crawl.running) return null;
+/** 収集して、結果を知らせる文にする（手で始めたとき用）。収集中なら null（join なら、その終わりを待って知らせる） */
+export async function collectWithResult({ join = false, ...opts } = {}) {
+  if (crawl.running && !join) return null;
   const before = new Set(state.videos.map((v) => v.key));
-  await collect(opts);
+  await (crawl.running ? current : collect(opts));
   const n = state.videos.filter((v) => !before.has(v.key)).length;
   const failed = state.sites.filter((s) => (opts.siteId ? s.id === opts.siteId : s.enabled) && s.error).length;
   const note = failed ? `（${failed} サイトは取得できませんでした）` : '';
   return { n, text: (n ? `${n.toLocaleString()} 本の動画が増えました` : '新着はありません') + note };
 }
 
-export async function collect({ siteId, full = false } = {}) {
-  if (crawl.running) return;
+let current = Promise.resolve(); // 走っている収集
+const queued = new Set(); // 収集中に頼まれたサイト（終わったら順に集める）
+
+export function collect({ siteId, full = false } = {}) {
+  if (!crawl.running) return (current = runCollect({ siteId, full }));
+  const site = state.sites.find((s) => s.id === siteId);
+  if (site) {
+    queued.add(siteId);
+    if (!site.status) site.status = '順番待ち';
+    emit('progress');
+  }
+  return Promise.resolve();
+}
+
+async function runCollect({ siteId, full }) {
   crawl.running = true;
   crawl.added = 0;
   emit('progress');
@@ -327,6 +344,8 @@ export async function collect({ siteId, full = false } = {}) {
     }
     emit('data');
     emit('progress');
+    const [next] = queued;
+    if (next !== undefined) { queued.delete(next); collect({ siteId: next }); }
   }
 }
 
@@ -420,7 +439,9 @@ export async function addSite(input, { verify = true } = {}) {
 }
 
 export async function removeSite(id) {
-  crawl.generation++;
+  const target = state.sites.find((s) => s.id === id);
+  if (target) target.removed = true; // このサイトの収集だけを打ち切る（ほかのサイトは続ける）
+  queued.delete(id);
   await db.deleteByIndex('posts', 'site', id);
   await db.del('sites', id);
   state.sites = state.sites.filter((s) => s.id !== id);
