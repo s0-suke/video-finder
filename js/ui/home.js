@@ -340,6 +340,7 @@ function init() {
     if (window.scrollY < 300 && !isSheetOpen()) render({ keepScroll: true }); else { renderChips(); showPill(); }
   });
   $('#new-pill').onclick = () => { render(); };
+  on('sites', () => { if (location.hash === '#home') render({ keepScroll: true }); else dirty = true; });
   on('data', () => { if (location.hash !== '#home') dirty = true; else onData(); });
   // 一覧が空のあいだは、収集の始まりに合わせて案内を書き直す（はじめての起動で「データがありません」のままにしない）
   let running = false;

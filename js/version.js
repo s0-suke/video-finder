@@ -6,9 +6,16 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.53.1';
+export const VERSION = '1.53.2';
 
 export const CHANGELOG = [
+  {
+    version: '1.53.2',
+    date: '2026-12-30',
+    items: [
+      '一覧の端で跳ね返ったときに検索欄が勝手に出るのと、掲載サイトを無効にした直後に古い一覧が残ることがあったのを直しました',
+    ],
+  },
   {
     version: '1.53.1',
     date: '2026-12-30',

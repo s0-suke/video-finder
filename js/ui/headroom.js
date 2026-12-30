@@ -14,7 +14,8 @@ export function initHeadroom() {
   let last = from;
   let settling = false; // 画面を切り替えた直後の位置の復元は、指の操作ではないので数えない
   addEventListener('scroll', () => {
-    const y = window.scrollY;
+    // 端で引っ張ったときの跳ね返り（iOS）は、向きが変わったと数えない
+    const y = Math.max(0, Math.min(window.scrollY, document.documentElement.scrollHeight - innerHeight));
     const header = current();
     // 詳細を開いて画面を固定しているあいだの位置の変化は数えない
     if (settling || !header || isSheetOpen()) { last = from = y; return; }

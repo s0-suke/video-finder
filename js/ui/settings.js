@@ -84,6 +84,7 @@ export function initSettings() {
       await saveSite(s);
       if (!(await rebuildAsync())) rebuild();
       emit('data');
+      emit('sites'); // 掲載元の切り替えは、ホームを読み進めた位置にかかわらず反映する
       return renderSettings();
     }
     const c = e.target.closest('[data-collect]');
