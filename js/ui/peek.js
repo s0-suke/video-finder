@@ -5,7 +5,7 @@ import { esc, toast, haptic } from '../util.js';
 import { state, regionOf } from '../data.js';
 import { isFav, toggleFav } from '../favorites.js';
 import { performersOf, getActor, isFavActor, toggleFavActor } from '../actors.js';
-import { openDetail } from './detail.js';
+import { openDetail, playNextOpen } from './detail.js';
 import { gotoActor, photoHTML } from './actors.js';
 import { viewedAt, removeView } from '../history.js';
 import { showHome } from './home.js';
@@ -29,9 +29,17 @@ export function closePeek() {
 
 // ───────────── 中身 ─────────────
 
-function videoMenu(video) {
+// 押したときと同じ経路で開く（戻り先や、左右スワイプで前後へ移る並びが引き継がれる）
+function openFrom(card, video, autoplay) {
+  if (!card?.isConnected) return openDetail(video, { autoplay });
+  playNextOpen(autoplay);
+  card.click();
+  playNextOpen(false);
+}
+
+function videoMenu(video, card) {
   const items = [
-    { label: '再生', icon: '▶', run: () => openDetail(video, { autoplay: true }) },
+    { label: '再生', icon: '▶', run: () => openFrom(card, video, true) },
     {
       label: isFav(video.key) ? 'お気に入りから外す' : 'お気に入りに追加',
       icon: isFav(video.key) ? '♥' : '♡',
@@ -42,7 +50,7 @@ function videoMenu(video) {
     },
     ...performersOf(video).slice(0, 3).map((a) => ({ label: `${a.display} のページ`, icon: '👤', nav: true, run: () => gotoActor(a.id) })),
     video.studioKey && video.studio ? { label: `${video.studio} の動画`, icon: '▦', nav: true, run: () => showHome({ studio: video.studioKey }) } : null,
-    { label: '詳細を開く', icon: 'ⓘ', run: () => openDetail(video) },
+    { label: '詳細を開く', icon: 'ⓘ', run: () => openFrom(card, video, false) },
     location.hash === '#history' && viewedAt(video.key) ? { label: '履歴から削除', icon: '✕', run: () => removeView(video.key).then(() => toast('履歴から削除しました')).catch(() => {}) } : null,
   ];
   const head = `${video.thumb ? `<img class="peek-thumb" src="${esc(video.thumb)}" referrerpolicy="no-referrer" alt="">` : ''}
@@ -77,7 +85,7 @@ function menuFor(target) {
     return a ? actorMenu(a) : null;
   }
   const video = state.byKey.get(target.dataset.key || target.dataset.related);
-  return video ? videoMenu(video) : null;
+  return video ? videoMenu(video, target) : null;
 }
 
 /** target のメニューを出す。出せたら true */

@@ -6,9 +6,19 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.53.0';
+export const VERSION = '1.53.1';
 
 export const CHANGELOG = [
+  {
+    version: '1.53.1',
+    date: '2026-12-30',
+    items: [
+      '履歴・お気に入りで検索すると、結果の先頭を表示するようにしました',
+      '通信の失敗でプレイヤーが取れないとき、その場で再読み込みできるようにしました',
+      '長押しメニューから開いたときも、戻る・左右の切り替えが使えるようにしました',
+      '設定の掲載サイトのスイッチが、押すとすぐ切り替わるようにしました',
+    ],
+  },
   {
     version: '1.53.0',
     date: '2026-12-30',

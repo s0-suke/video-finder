@@ -4,7 +4,7 @@
 
 import { $, esc, toast } from '../util.js';
 import * as db from '../db.js';
-import { state, on, rebuild, emit, saveSite } from '../data.js';
+import { state, on, rebuild, rebuildAsync, emit, saveSite } from '../data.js';
 import { crawl, collect, collectWithResult, addSite, removeSite, wipeData } from '../crawler.js';
 
 const sections = [];
@@ -77,8 +77,12 @@ export function initSettings() {
       const s = state.sites.find((x) => x.id === +t.dataset.toggle);
       if (!s) return renderSettings(); // 描いたあとにサイトが消えていた
       s.enabled = !s.enabled;
+      // 作り直しを待たずに、先にスイッチを切り替える（動画が多いと 1 秒ほどかかる）
+      t.classList.toggle('on', s.enabled);
+      t.setAttribute('aria-pressed', String(s.enabled));
+      t.disabled = true;
       await saveSite(s);
-      rebuild();
+      if (!(await rebuildAsync())) rebuild();
       emit('data');
       return renderSettings();
     }

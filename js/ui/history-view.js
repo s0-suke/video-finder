@@ -30,7 +30,7 @@ function init() {
     },
     empty: () => (query ? '該当する動画がありません' : '再生した動画がここに並びます'),
   });
-  bindSearch($('#hq'), $('#hq-clear'), (q) => { query = q; render(); });
+  bindSearch($('#hq'), $('#hq-clear'), (q) => { query = q; render(); window.scrollTo(0, 0); }); // 結果は先頭から見せる
   // 開いたまま削除したときや、詳細から再生し直して閉じたときは、その場で並べ直す
   const refresh = () => {
     if (!dirty || location.hash !== '#history') return;

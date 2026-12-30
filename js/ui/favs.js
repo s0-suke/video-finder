@@ -58,6 +58,7 @@ function init() {
   bindSearch($('#fq'), $('#fq-clear'), (q) => {
     query = q;
     render();
+    window.scrollTo(0, 0); // 結果は先頭から見せる
     if (q) setTimeout(() => { if (query === q) track('search', { len: q.length, n: seg === 'videos' ? feed.list().length : grid.count(), at: `favs:${seg}` }); }, 1200);
   });
   $('#favs-seg').onclick = (e) => {

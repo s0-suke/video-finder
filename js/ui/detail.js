@@ -185,8 +185,13 @@ function studioCrumb(video) {
   return chain.map((p) => link(p.key, p.name) + '<span class="crumb">›</span>').join('') + link(video.studioKey, video.studio);
 }
 
+// 長押しメニューの「再生」用。このあとカードを押して開く詳細は、そのまま再生する
+let playNext = false;
+export const playNextOpen = (on) => { playNext = on; };
+
 export function openDetail(video, opts = {}) {
   if (!video) return;
+  if (playNext) { playNext = false; opts = { ...opts, autoplay: true }; }
   // ミニプレイヤーで再生中の動画なら、それを大きく表示する（読み込み直さない）
   const m = miniPlayer();
   if (m && m.dataset.key === video.key) return expandMini();
@@ -310,6 +315,7 @@ export function openDetail(video, opts = {}) {
 
   // 各掲載サイトの本文からプレイヤーを取り出す。最初に見つかったものを大きな再生ボタンに割り当てる
   let mainUrl = null;
+  let failed = false;
   const jobs = video.sources.map((s) => {
     const slot = el.querySelector(`.embeds[data-key="${CSS.escape(s.key)}"]`);
     return loadContent(s)
@@ -322,11 +328,16 @@ export function openDetail(video, opts = {}) {
           if ((opts.autoplay || wantPlay) && main.isConnected && main.closest('#sheet.open') && !main.closest('.closing')) play(mainUrl);
         }
       })
-      .catch(() => { slot.innerHTML = '<span class="note">プレイヤーを取得できません</span>'; });
+      .catch(() => { failed = true; slot.innerHTML = '<span class="note">プレイヤーを取得できません</span>'; });
   });
   // 再生できるプレイヤーがなければ、大きなボタンを「サイトで開く」にする
   Promise.allSettled(jobs).then(() => {
     if (mainUrl || !main.isConnected) return;
+    if (failed) { // 通信の失敗なら、この場でやり直せるようにする
+      main.textContent = navigator.onLine ? '↻ 再読み込み' : 'オフラインです。↻ 再読み込み';
+      main.onclick = () => openDetail(video, { ...opts, slide: 0, keepBack: true, autoplay: true, src: 'back' });
+      return;
+    }
     const link = video.sources.map((s) => s.link).find(Boolean);
     if (!link) { main.textContent = '再生できません'; main.disabled = true; return; }
     const a = document.createElement('a');
