@@ -6,9 +6,16 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.54.0';
+export const VERSION = '1.54.1';
 
 export const CHANGELOG = [
+  {
+    version: '1.54.1',
+    date: '2026-12-30',
+    items: [
+      '収集データを削除した直後に、順番待ちの収集が走らないようにしました',
+    ],
+  },
   {
     version: '1.54.0',
     date: '2026-12-30',

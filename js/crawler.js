@@ -452,6 +452,7 @@ export async function removeSite(id) {
 
 export async function wipeData() {
   crawl.generation++;
+  queued.clear(); // 消した直後に、順番待ちの収集が走らないように
   await db.clear('posts');
   await db.clear('terms');
   clearSnapshot(); // 次の起動で、消した動画を出さない
