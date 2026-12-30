@@ -172,7 +172,7 @@ function pump() {
   while (running < 2 && queue.length) {
     const { id, done } = queue.pop();
     running++;
-    enrich(id, 'brief').then((a) => done(a)).catch(() => {}).finally(() => { running--; pump(); });
+    enrich(id, 'brief').then((a) => done(a)).catch(() => queued.delete(id)).finally(() => { running--; pump(); });
   }
 }
 const queued = new Set();
@@ -392,7 +392,8 @@ export function openActors() {
     syncIndex().catch(() => {}); // 古ければ（7 日）裏で更新
   }
   refreshLocalCounts();
-  if (dirty || empty || !actorsGrid.count()) renderActorList(); else renderActorChips();
+  // 出していた枚数は保つ（詳細から戻ったときに、一覧が先頭の分だけに作り直されて跳ねないように）
+  if (dirty || empty || !actorsGrid.count()) renderActorList(actorsGrid.count() > 0); else renderActorChips();
 }
 
 // ───────────── 詳細ページ ─────────────

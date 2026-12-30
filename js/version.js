@@ -6,9 +6,18 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.54.2';
+export const VERSION = '1.54.3';
 
 export const CHANGELOG = [
+  {
+    version: '1.54.3',
+    date: '2026-12-30',
+    items: [
+      '出演者の詳細から戻ったとき、一覧が作り直されて跳ねないようにした',
+      '国内/海外を切り替えたあと、別の区分の途中の位置が開かないようにした',
+      '出演者の写真の取得に失敗しても、次に一覧を出すときに取り直すようにした',
+    ],
+  },
   {
     version: '1.54.2',
     date: '2026-12-30',

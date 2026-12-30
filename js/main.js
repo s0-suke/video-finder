@@ -158,6 +158,8 @@ async function boot() {
     switchHash(hash);
     if (reopen) reopen();
   } });
+  // 国内/海外を切り替えたら、別の区分の位置には戻さない
+  on('region', () => { scrollAt.home = 0; scrollAt.actors = 0; });
   on('progress', () => {
     $('#progress').classList.toggle('on', crawl.running);
     // 初回の全件取得中は一覧の上に進み具合を出す
