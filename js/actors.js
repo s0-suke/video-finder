@@ -266,8 +266,18 @@ export function countOverseasVideos(wanted) {
 }
 
 /** 出演作の照合材料か名前に当たる、手元の動画（新しい順。state.videos は新しい順） */
+// 同じ人の照合を画面のたびに繰り返さない（動画の一覧・照合材料・同名の表が変わったらやり直す）
+const videosMemo = new WeakMap();
 export function videosOf(a) {
   if (!a) return [];
+  const c = videosMemo.get(a);
+  if (c && c.videos === state.videos && c.profile === a.profile && (a.overseas || c.shared === shared)) return c.out.slice();
+  const out = matchVideos(a);
+  videosMemo.set(a, { videos: state.videos, profile: a.profile, shared, out });
+  return out.slice();
+}
+
+function matchVideos(a) {
   if (a.overseas) {
     const n = matchName(a.name);
     return state.videos.filter((v) => regionOf(v) === 'overseas' && overseasNamesOf(v).has(n));

@@ -209,6 +209,7 @@ async function crawlPages(start, { stopWhenKnown, track, maxPage = Infinity }) {
       if (knownIds.has(r.id)) known++; else knownIds.add(r.id);
       index(r);
     }
+    release.added = (release.added || 0) + rows.length - known;
     await db.putAll('release', rows);
     if (track) await db.kvSet('releaseBackfillPage', page);
     if (page % 40 === 0) rebuildAsync().then((ok) => { if (ok) emit('data'); }); // 全件取得中も、ときどき並び順に反映する
@@ -223,6 +224,8 @@ export async function collectRelease({ force = false } = {}) {
   const done = await db.kvGet('releaseBackfillDone', false);
   if (!force && done && Date.now() - (await db.kvGet('releaseLastRun', 0)) < INTERVAL_MS) return;
   release.running = true;
+  release.added = 0;
+  let official = 0;
   try {
     if (DEV) {
       await crawlPages(1, { stopWhenKnown: true, track: false, maxPage: 1 });
@@ -234,15 +237,14 @@ export async function collectRelease({ force = false } = {}) {
       }
     }
     await db.kvSet('releaseLastRun', Date.now());
-    let official = 0;
     try { official = await collectOfficial(); } catch {}
     release.status = `OK（otokoki ${state.release.byTitle.size.toLocaleString()} 件の対応表・公式の配信日 ${countOfficial().toLocaleString()} 本${official ? `（今回 ${official} 本）` : ''}）`;
   } catch (e) {
     release.status = 'エラー: ' + e.message;
   } finally {
     release.running = false;
-    rebuild();
-    emit('data');
+    // 新しい記事も公式の日付も増えていなければ、並びは変わらないので作り直さない（途中で失敗しても取れた分は反映する）
+    if (release.added || official) rebuildAsync().then((ok) => { if (ok) emit('data'); });
     emit('progress');
   }
 }

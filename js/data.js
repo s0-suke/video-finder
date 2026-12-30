@@ -426,10 +426,17 @@ export function findMoved({ code, title, posts } = {}) {
 // お気に入り・履歴の行（{ key, code, title, posts }）がいま指すべき動画。付け替えが要らなければ null。
 // - 行の key の動画がない → findMoved で探す
 // - 行の key の動画はあるが、構成していた投稿が 1 つも含まれず、その投稿がほかの動画にある → そちら（統合キーが別の作品に移ったとき）
+// 探して見つからなかった行（key -> そのときの動画の本数）。本数が変わるまで探し直さない（全件の索引作りが重い）
+const notFound = new Map();
 export function relocate(row) {
   if (!state.videos.length) return null;
   const v = state.byKey.get(row.key);
-  if (!v) return findMoved(row);
+  if (!v) {
+    if (notFound.get(row.key) === state.videos.length) return null;
+    const found = findMoved(row);
+    if (!found) notFound.set(row.key, state.videos.length);
+    return found;
+  }
   if (!Array.isArray(row.posts) || !row.posts.length) return null;
   if (v.sources.some((s) => row.posts.includes(s.key))) return null;
   const w = findMoved({ posts: row.posts });

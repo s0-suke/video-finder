@@ -4,6 +4,14 @@ import { nameCandidates } from './performers-core.js';
 
 export const normName = (s) => String(s || '').normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim();
 
+// 動画のタイトル・タグは何度も照合するので、正規化の結果を覚えておく
+const normMemo = new Map();
+function normCached(s) {
+  let r = normMemo.get(s);
+  if (r === undefined) { if (normMemo.size > 200000) normMemo.clear(); normMemo.set(s, (r = normName(s))); }
+  return r;
+}
+
 const LATIN = /^[a-z0-9 .'’_-]+$/;
 const KATA = /[ァ-ヴー]/;
 const KATA_ONLY = /^[ァ-ヴー・]+$/;
@@ -57,9 +65,9 @@ export function nameIndex(entries, shared = () => false) {
   }
   return (titles, videoTags = []) => {
     const out = new Set();
-    for (const t of videoTags) for (const id of byTag.get(normName(t)) || []) out.add(id);
+    for (const t of videoTags) for (const id of byTag.get(normCached(t)) || []) out.add(id);
     for (const title of titles) {
-      const text = normName(title);
+      const text = normCached(title);
       for (let i = 0; i + 1 < text.length; i++) {
         const list = byHead.get(text.slice(i, i + 2));
         if (!list) continue;

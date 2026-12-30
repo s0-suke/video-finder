@@ -6,9 +6,16 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.51.0';
+export const VERSION = '1.51.1';
 
 export const CHANGELOG = [
+  {
+    version: '1.51.1',
+    date: '2026-12-30',
+    items: [
+      '動画が多いときに、出演者ページや動画の詳細を開く時間と、収集のあとの引っかかりを減らしました',
+    ],
+  },
   {
     version: '1.51.0',
     date: '2026-12-30',

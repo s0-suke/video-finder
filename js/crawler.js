@@ -117,6 +117,10 @@ function postFields(site, key, p) {
   };
 }
 
+const sameValue = (x, y) => x === y
+  || (Array.isArray(x) && Array.isArray(y) && x.length === y.length && x.every((v, i) => v === y[i]));
+const samePost = (a, b) => Object.keys(b).every((key) => sameValue(a[key], b[key]));
+
 async function toPosts(site, raw, { backfill }) {
   const [media] = await Promise.all([
     resolveMedia(site, raw.map((p) => p.featured_media)),
@@ -163,11 +167,16 @@ async function crawlPages(site, start, { stopWhenKnown, track, maxPage = Infinit
     const rows = await toPosts(site, data, { backfill: !!track });
     checkAlive(site, gen);
     let known = 0;
+    const changed = [];
     for (const p of rows) {
-      if (state.posts.has(p.key)) known++; else crawl.added++;
+      const old = state.posts.get(p.key);
+      if (old) known++; else crawl.added++;
+      // 中身が同じなら前のオブジェクトを残す（作り直しで「変わっていない」と分かり、保存も要らない）
+      if (old && samePost(old, p)) continue;
       state.posts.set(p.key, p);
+      changed.push(p);
     }
-    await db.putAll('posts', rows);
+    if (changed.length) await db.putAll('posts', changed);
     site.count = (site.count || 0) + rows.length - known;
     if (track) site.backfillPage = Math.max(site.backfillPage || 1, page);
     await saveSite(site);

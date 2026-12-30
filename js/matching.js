@@ -160,7 +160,16 @@ const weakTitle = (t) => t.length < 20 && !/[^\x00-\x7F]/.test(t);
 const codeNumber = (c) => (c.match(/\d+/g) || []).map((d) => d.replace(/^0+(?=\d)/, '')).join('-');
 
 // 統合に使うタイトルのキー（groupKey と同じ正規化。短すぎるものは null）
-export const titleKeyOf = (title) => { const t = normalizeTitle(title || ''); return t.length >= 10 ? t : null; };
+// タイトルの正規化は重いので、同じ文字列の結果は覚えておく（画面を開くたびに全件を調べ直すため）
+function byString(fn) {
+  const memo = new Map();
+  return (s) => {
+    let r = memo.get(s);
+    if (r === undefined) { if (memo.size > 200000) memo.clear(); memo.set(s, (r = fn(s))); }
+    return r;
+  };
+}
+export const titleKeyOf = byString((title) => { const t = normalizeTitle(title || ''); return t.length >= 10 ? t : null; });
 
 // 投稿（{ key, siteId, code, title, tags, group, codes?, tkey?, grams? }）をまとめ、投稿の key → 統合キー の Map を返す。
 // codes / tkey / grams は覚えておいた codesOf / titleKeyOf / titleGrams の結果（grams が null なら、計算した値をそこに覚える）。
@@ -444,12 +453,12 @@ export function releaseCode(title) {
 }
 
 // 先頭の【レーベル：Full HD】[シリーズ]〈出演〉のような括弧書きを外して正規化したタイトル（短すぎるものは照合に使わない）
-export function releaseTitleKey(title) {
+export const releaseTitleKey = byString((title) => {
   let t = title;
   for (let i = 0; i < 4; i++) t = t.replace(/^\s*(?:【[^】]*】|\[[^\]]*\]|〈[^〉]*〉|＜[^＞]*＞|<[^>]*>)\s*/, '');
   const key = normalizeTitle(t);
   return key.length >= 10 ? key : null;
-}
+});
 
 // 発売日として使えるか: 掲載元のどこかに投稿された日（earliestPost）の 2 日後より遅い日付はありえない
 // （再販・再掲載の日付や、別作品との取り違え）ので使わない
