@@ -515,11 +515,11 @@ button { touch-action: manipulation; }
 #banner { position: fixed; left: 12px; right: 12px; bottom: calc(var(--dock-h) + var(--safe-bottom) + 10px); z-index: 10; margin: 0; box-shadow: 0 6px 20px rgba(0,0,0,.5); pointer-events: none; }
 body.has-mini #banner { bottom: calc(var(--dock-h) + var(--safe-bottom) + 84px); }
 
-/* ホームのヘッダーは下へ読み進めると引っ込む（ui/headroom.js） */
-#view-home header.top { transition: transform .25s ease; }
-#view-home header.top > * { transition: opacity .2s ease; }
-#view-home header.top.tucked { transform: translateY(calc(-100% + var(--safe-top))); }
-#view-home header.top.tucked > * { opacity: 0; pointer-events: none; }
-@media (prefers-reduced-motion: reduce) { #view-home header.top { transition: none; } }
+/* 一覧のヘッダーは下へ読み進めると引っ込む（ui/headroom.js） */
+.tab-page > header.top { transition: transform .25s ease; }
+.tab-page > header.top > * { transition: opacity .2s ease; }
+.tab-page > header.top.tucked { transform: translateY(calc(-100% + var(--safe-top))); }
+.tab-page > header.top.tucked > * { opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .tab-page > header.top { transition: none; } }
 #new-pill { top: calc(var(--head, 110px) + 8px); transition: top .25s ease; }
 #view-home header.top.tucked ~ #new-pill { top: calc(var(--safe-top) + 8px); }

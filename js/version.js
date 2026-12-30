@@ -6,9 +6,16 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.52.1';
+export const VERSION = '1.53.0';
 
 export const CHANGELOG = [
+  {
+    version: '1.53.0',
+    date: '2026-12-30',
+    items: [
+      '出演者・履歴・お気に入りも、下へ読み進めると検索欄が引っ込み、少し戻すと出るようにしました',
+    ],
+  },
   {
     version: '1.52.1',
     date: '2026-12-30',
