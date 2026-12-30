@@ -145,7 +145,9 @@ function paint() {
       </div>`;
     el.querySelector('[data-act="new"]').onclick = () => start(newSecret());
     el.querySelector('[data-act="join"]').onclick = () => {
-      const s = normalizeSecret(prompt('ほかの端末の「同期コード」を入力してください'));
+      const input = prompt('ほかの端末の「同期コード」を入力してください');
+      if (input === null) return; // キャンセル
+      const s = normalizeSecret(input);
       if (s) start(s); else toast('同期コードの形式が違います');
     };
     return;

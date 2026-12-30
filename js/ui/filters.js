@@ -60,10 +60,12 @@ const expanded = new Set(); // 開いている親の key（シートを開き直
 /** current: いま選んでいるスタジオの key。onPick(key) は選んだとき（「すべて」は ''） */
 export function openStudioPicker({ current = '', onPick }) {
   const el = openSheet(`
+    <div class="detail-top"><button class="detail-close" type="button" aria-label="閉じる">‹</button></div>
     <h2 style="margin-top:0">スタジオ</h2>
     <input class="picker-q" type="search" placeholder="スタジオ名で探す" aria-label="スタジオ名で探す" autocomplete="off">
     <div class="picker-list"></div>
   `, { tall: true });
+  el.querySelector('.detail-close').onclick = closeSheet; // 全画面のシートは背景をタップできないので、閉じるボタンを出す
   const q = el.querySelector('.picker-q');
   const list = el.querySelector('.picker-list');
   const byKey = new Map(state.studios.map((s) => [s.key, s]));

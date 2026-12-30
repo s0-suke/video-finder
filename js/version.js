@@ -6,9 +6,17 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.54.4';
+export const VERSION = '1.54.5';
 
 export const CHANGELOG = [
+  {
+    version: '1.54.5',
+    date: '2026-12-30',
+    items: [
+      'スタジオ一覧に閉じるボタンを付けた',
+      '同期コードの入力をキャンセルしたとき、エラーを出さないようにした',
+    ],
+  },
   {
     version: '1.54.4',
     date: '2026-12-30',
