@@ -83,6 +83,7 @@ export async function importHistory(list) {
   if (!changed.length) return 0;
   for (const r of changed) { viewed.set(r.key, r.at); rows.set(r.key, r); }
   await db.putAll('history', changed);
+  remap(); // 別の端末で書き出した履歴も、この端末の一覧の動画に結び直す
   emit('history');
   return added;
 }

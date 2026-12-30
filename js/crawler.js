@@ -302,8 +302,10 @@ async function crawlSite(site, { full = false } = {}) {
 /** 収集して、結果を知らせる文にする（手で始めたとき用）。収集中なら null（join なら、その終わりを待って知らせる） */
 export async function collectWithResult({ join = false, ...opts } = {}) {
   if (crawl.running && !join) return null;
-  const before = new Set(state.videos.map((v) => v.key));
-  await (crawl.running ? current : collect(opts));
+  // 収集の途中から待つときは、始まる前の一覧と比べる（途中の作り直しで入った分も新着に数える）
+  const before = (crawl.running && startKeys) || videoKeys();
+  if (!crawl.running) collect(opts);
+  do { await current; } while (crawl.running); // 順番待ちのサイトが集め終わるまで
   const n = state.videos.filter((v) => !before.has(v.key)).length;
   const failed = state.sites.filter((s) => (opts.siteId ? s.id === opts.siteId : s.enabled) && s.error).length;
   const note = failed ? `（${failed} サイトは取得できませんでした）` : '';
@@ -311,6 +313,8 @@ export async function collectWithResult({ join = false, ...opts } = {}) {
 }
 
 let current = Promise.resolve(); // 走っている収集
+let startKeys = null; // 走っている収集（順番待ちの分まで）が始まる前の動画
+const videoKeys = () => new Set(state.videos.map((v) => v.key));
 const queued = new Set(); // 収集中に頼まれたサイト（終わったら順に集める）
 
 export function collect({ siteId, full = false } = {}) {
@@ -327,6 +331,7 @@ export function collect({ siteId, full = false } = {}) {
 async function runCollect({ siteId, full }) {
   crawl.running = true;
   crawl.added = 0;
+  startKeys ??= videoKeys();
   emit('progress');
   try {
     const targets = state.sites.filter((s) => (siteId ? s.id === siteId : s.enabled));
@@ -346,6 +351,7 @@ async function runCollect({ siteId, full }) {
     emit('progress');
     const [next] = queued;
     if (next !== undefined) { queued.delete(next); collect({ siteId: next }); }
+    else startKeys = null;
   }
 }
 

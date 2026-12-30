@@ -6,9 +6,18 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.54.1';
+export const VERSION = '1.54.2';
 
 export const CHANGELOG = [
+  {
+    version: '1.54.2',
+    date: '2026-12-30',
+    items: [
+      '下に引っぱって更新したとき、順番待ちのサイトも集め終わってから新着の本数を知らせるようにした',
+      '収集の途中で引っぱって更新しても、新着の本数を数え落とさないようにした',
+      'ファイルから取り込んだ視聴履歴が「一覧にありません」になりにくいようにした',
+    ],
+  },
   {
     version: '1.54.1',
     date: '2026-12-30',
