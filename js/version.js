@@ -6,9 +6,17 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.54.3';
+export const VERSION = '1.54.4';
 
 export const CHANGELOG = [
+  {
+    version: '1.54.4',
+    date: '2026-12-30',
+    items: [
+      '別のタブからホームに戻ったとき、読み進めた位置がずれないようにした',
+      '「新しい動画」が出ているとき、ホームをもう一度押すと新着が出るようにした',
+    ],
+  },
   {
     version: '1.54.3',
     date: '2026-12-30',

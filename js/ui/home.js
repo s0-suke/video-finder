@@ -148,7 +148,7 @@ function render({ keepScroll = false } = {}) {
   const list = compute();
   hidePill();
   $('#home-grid').classList.remove('stale');
-  feed.setList(list);
+  feed.setList(list, { keep: keepScroll }); // 位置を保つときは、読み進めた分まで描く
   renderMeta(list.length);
   renderChips();
   saveSnapshot($('#home-grid'), $('#home-meta'), filters.q);
@@ -230,6 +230,7 @@ function goBack() {
 /** タブバーのホームをもう一度押したとき: 先頭へ。先頭なら、絞り込みを外して「すべて」へ */
 export function homeToTop() {
   if (window.scrollY > 60) return window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (!$('#new-pill').classList.contains('hidden')) return render(); // 新着があれば、もう一度押して出す
   trail.length = 0;
   $('#home-meta [data-back]')?.remove();
   if (filters.view !== 'all' || filters.studio || filters.q) {
