@@ -18,6 +18,7 @@ import { initSheet, hide as hideSheet } from './ui/sheet.js';
 import { initSettings, openSettings } from './ui/settings.js';
 import { initTabbar, pageOf, switchHash, renderTabs } from './ui/tabbar.js';
 import { initLayout } from './ui/layout.js';
+import { initHeadroom } from './ui/headroom.js';
 import { initRegion } from './ui/region.js';
 import { openHome, filters } from './ui/home.js';
 import { openHistory } from './ui/history-view.js';
@@ -151,6 +152,7 @@ async function boot() {
   initSettings();
   initTabbar();
   initRegion();
+  initHeadroom();
   initActorPage({ onBack: () => {
     const { hash, reopen } = actorBack();
     switchHash(hash);

@@ -54,6 +54,19 @@ export async function runSelftest() {
   $('#home-chips [data-all]').click();
   await until(() => cards('#home-grid') > 0, 10000);
 
+  await check('ホームのヘッダーは、下へ読み進めると引っ込み、戻すと出る', async () => {
+    location.hash = '#home';
+    const header = $('#view-home header.top');
+    const tucked = () => header.classList.contains('tucked');
+    window.scrollTo(0, 0);
+    await wait(300);
+    for (const y of [200, 500, 800]) { window.scrollTo(0, y); await wait(100); }
+    assert(await until(tucked, 2000), `下へ送っても引っ込まない（位置 ${window.scrollY}）`);
+    for (const y of [760, 700]) { window.scrollTo(0, y); await wait(100); }
+    assert(await until(() => !tucked(), 2000), '戻しても出てこない');
+    window.scrollTo(0, 0);
+  });
+
   await check('長押し（右クリック）でメニューが出て、お気に入りを付け外しできる', async () => {
     location.hash = '#home';
     const find = () => [...document.querySelectorAll('#home-grid:not(.stale) .card')].find((c) => c.getClientRects().length);

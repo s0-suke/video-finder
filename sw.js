@@ -16,7 +16,7 @@ const SHELL = [
   './css/details.css',
   './js/main.js',
   './js/ui/nav.js',
-  './js/ui/snapshot.js', './js/ui/peek.js', './js/ui/zoom.js',
+  './js/ui/snapshot.js', './js/ui/peek.js', './js/ui/headroom.js', './js/ui/zoom.js',
   './js/util.js',
   './js/tv.js',
   './js/db.js',

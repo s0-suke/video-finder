@@ -6,9 +6,16 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.51.1';
+export const VERSION = '1.52.0';
 
 export const CHANGELOG = [
+  {
+    version: '1.52.0',
+    date: '2026-12-30',
+    items: [
+      'ホームは下へ読み進めると検索欄とチップが引っ込み、少し戻すと出るようにしました（一覧を広く使えます）',
+    ],
+  },
   {
     version: '1.51.1',
     date: '2026-12-30',
