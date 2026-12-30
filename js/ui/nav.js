@@ -64,10 +64,11 @@ export function slideOut(layer, under, from = 0) {
  * 画面のどこからでも右へ払うと戻る。指に合わせて層がずれ、一定以上か勢いがあれば戻る。
  *   getUnder(): 下に見えるもの
  *   onBack(from): 戻ると決まった（from = いまのずれ px）
- *   zoomed(): 写真から広がって開いたページか。そのときは指に付いて小さくなり、上端からの引き下げでも戻る
+ *   zoomed(): 写真から広がって開いたページか。そのときは上端からの引き下げでも戻る（引き下げの間は小さくなる）。
+ *   右へ払うときは、どのページも縮めずに横へずらす
  */
 export function bindSwipeBack(layer, { getUnder, onBack, zoomed = () => false }) {
-  let start = null, locked = false, zoom = false, dx = 0, dy = 0, samples = [];
+  let start = null, locked = false, zoom = false, canPull = false, dx = 0, dy = 0, samples = [];
   const cancel = () => {
     if (zoom && locked) {
       const from = layer.style.transform;
@@ -90,18 +91,20 @@ export function bindSwipeBack(layer, { getUnder, onBack, zoomed = () => false })
     start = null; locked = false; dx = 0;
     if (e.touches.length !== 1) return;
     start = { x: e.touches[0].clientX, y: e.touches[0].clientY, top: layer.scrollTop <= 0 };
-    zoom = zoomed();
+    zoom = false;
+    canPull = zoomed();
     samples = [{ x: start.x, y: start.y, t: e.timeStamp }];
   }, { passive: true });
   layer.addEventListener('touchmove', (e) => {
     if (!start) return;
     const x = e.touches[0].clientX - start.x, y = e.touches[0].clientY - start.y;
-    const down = zoom && start.top && y > 0 && Math.abs(x) < y * 0.8;
+    const down = canPull && start.top && y > 0 && Math.abs(x) < y * 0.8;
     if (down && e.cancelable) e.preventDefault(); // 上端のゴムのような動き（スクロール）にしない
     if (!locked) {
       if (Math.abs(x) < 10 && Math.abs(y) < 10) return;
       if (!down && (x <= 0 || Math.abs(y) > x * 0.8)) { start = null; return; } // 縦のスクロールや左向きは、そのまま
       locked = true;
+      zoom = down; // 縮むのは引き下げだけ
       layer.classList.add('moving');
     }
     if (e.cancelable) e.preventDefault();

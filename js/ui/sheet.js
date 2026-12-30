@@ -78,12 +78,16 @@ function shrink(el) {
   dropNext = false;
   const target = !drop && sel && el.scrollTop < 200 ? visibleRect(sel, layer || document.querySelector('.tab-page:not(.hidden)') || document) : null;
   let done;
-  if (target && canZoom(el)) {
+  if (target && canZoom(el) && !el.__slideOut) {
     el.style.transition = 'none';
     el.scrollTop = 0;
     target.el.style.visibility = 'hidden';
     el.__hiding = target.el;
     done = zoomOut(el, target.rect, el.querySelector('.hero')).then(() => { target.el.style.visibility = ''; });
+  } else if (el.__slideOut) { // 左端から払って閉じたときは、そのまま右へ出す
+    el.style.transition = `transform ${CLOSE_MS}ms ease-out`;
+    el.style.transform = 'translateX(100%)';
+    done = new Promise((r) => setTimeout(r, CLOSE_MS));
   } else {
     el.getAnimations?.().forEach((a) => a.cancel()); // 広がる途中なら、開く動きを止めてから落とす
     el.style.transition = '';
@@ -309,7 +313,7 @@ function bindMiniGestures() {
   addEventListener('resize', placeMini);
 }
 
-// 引いて閉じる。詳細（再生していないもの）は縮みながら指に付いてくる（下へ引くか、左端から右へ払う）。
+// 引いて閉じる。詳細（再生していないもの）は、下へ引くと縮みながら指に付いてくる。左端から右へ払うと、縮まずに右へ出る。
 // 絞り込みなどのシートと再生中の詳細は、下へ下がる。引いた量か、払う速さで閉じる。
 // 上のつまみの辺りは、中をスクロールしていても引いて閉じられる
 const EDGE = 24;
@@ -351,8 +355,9 @@ function bindSheetGestures(el) {
     if (samples.length > 5) samples.shift();
     el.style.transition = 'none';
     backdrop.style.transition = 'none';
-    if (zooms()) {
-      el.style.transform = dragTransform(start.x, start.y - el.offsetTop, mode === 'edge' ? dist : x, mode === 'edge' ? y : dist);
+    if (mode === 'edge') el.style.transform = `translateX(${dist}px)`; // 戻るスワイプは縮めない
+    else if (zooms()) {
+      el.style.transform = dragTransform(start.x, start.y - el.offsetTop, x, dist);
       el.style.borderRadius = '40px';
     } else el.style.transform = `translateY(${dist}px)`;
     backdrop.style.opacity = String(Math.max(0, 1 - dist / (el.offsetHeight * 0.7)));
@@ -361,13 +366,15 @@ function bindSheetGestures(el) {
     if (!start) return;
     start = null;
     if (!mode) return;
+    const side = mode === 'edge';
     mode = '';
     const first = samples[0], last = samples[samples.length - 1];
     const v = e.timeStamp - last.t > 100 ? 0 : (last.d - first.d) / Math.max(1, last.t - first.t); // px/ms
     const close = e.type === 'touchend' && dist > 0 && v > -0.2 && (dist > 120 || (dist > 30 && v > 0.45));
     dist = 0;
     if (!close) return back();
-    release(); // 縮んだ位置はそのままにして、閉じる処理（hide）がそこから動かす
+    release(); // ずらした位置はそのままにして、閉じる処理（hide）がそこから動かす
+    el.__slideOut = side;
     closeSheet();
   };
   el.addEventListener('touchend', end);

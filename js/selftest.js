@@ -609,6 +609,39 @@ export async function runSelftest() {
     assert(Math.abs(window.scrollY - y) < 4, `戻ると位置がずれる（${y} → ${window.scrollY}）`);
   });
 
+  await check('戻るスワイプ: 出演者ページも詳細も、縮まずに横へずれる', async () => {
+    const drag = (el, from, to) => {
+      const at = (x) => new Touch({ identifier: 1, target: el, clientX: x, clientY: 400 });
+      const fire = (type, x) => el.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches: type === 'touchcancel' ? [] : [at(x)], changedTouches: [at(x)] }));
+      fire('touchstart', from); fire('touchmove', to);
+      return () => fire('touchcancel', to);
+    };
+    await until(() => $('#actors-list .ag-card'), 3000);
+    $('#actors-list .ag-card').click();
+    await wait(700);
+    let end = drag($('#view-actor'), 120, 260);
+    const page = $('#view-actor').style.transform;
+    end();
+    await wait(400);
+    $('#actor-back').click();
+    await wait(700);
+    assert(page.startsWith('translateX'), `出演者ページ: ${page}`);
+
+    await tab('home');
+    await until(() => $('#home-list .card, .tab-page:not(.hidden) .card'), 3000);
+    $('.tab-page:not(.hidden) .card').click();
+    await wait(900);
+    end = drag($('#sheet h2'), 10, 150);
+    const sheet = $('#sheet').style.transform;
+    end();
+    await wait(300);
+    closeSheet();
+    await until(() => !isSheetOpen(), 3000);
+    closeMini();
+    assert(sheet.startsWith('translateX'), `詳細: ${sheet}`);
+    await tab('actors');
+  });
+
   await check('履歴: 見た動画が日付ごとに並び、検索で絞れる', async () => {
     await tab('history');
     assert(visible('#view-history'), '履歴のページが出ない');

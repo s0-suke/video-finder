@@ -497,7 +497,8 @@ export function initActorPage({ onBack }) {
     const hash = location.hash;
     if (under) under.style.pointerEvents = 'none'; // 出ていくあいだに、下のカードを押せないように
     const release = () => { if (under) under.style.pointerEvents = ''; };
-    const card = zoomedId === actorIdFromHash() && canZoom(layer()) ? visibleRect(`.ag-card[data-actor="${zoomedId}"]`, under) : null;
+    // 右へ払ったとき（from > 0）は、そのまま右へ出す。戻るボタンと引き下げは、写真へ縮める
+    const card = !from && zoomedId === actorIdFromHash() && canZoom(layer()) ? visibleRect(`.ag-card[data-actor="${zoomedId}"]`, under) : null;
     if (card) {
       await zoomOut(layer(), card.rect, null, card.el.querySelector('img'));
       layer().style.transform = 'translateX(100%)'; // 出し終えた印（route がもう一度出し入れしない）

@@ -6,9 +6,16 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.54.5';
+export const VERSION = '1.54.6';
 
 export const CHANGELOG = [
+  {
+    version: '1.54.6',
+    date: '2026-12-30',
+    items: [
+      '出演者ページや動画の詳細から右へ払って戻るとき、画面が小さくならず、横へ出ていくようにした',
+    ],
+  },
   {
     version: '1.54.5',
     date: '2026-12-30',
