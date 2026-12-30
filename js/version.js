@@ -6,9 +6,16 @@
 import { esc, toast } from './util.js';
 import { registerSettingsSection } from './ui/settings.js';
 
-export const VERSION = '1.52.0';
+export const VERSION = '1.52.1';
 
 export const CHANGELOG = [
+  {
+    version: '1.52.1',
+    date: '2026-12-30',
+    items: [
+      'ホームに戻ったときに検索欄がすぐ引っ込むことと、新着のお知らせがヘッダーの裏に隠れることがあったのを直しました',
+    ],
+  },
   {
     version: '1.52.0',
     date: '2026-12-30',

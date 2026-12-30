@@ -167,7 +167,7 @@ function showPill() {
   if (!n) return hidePill();
   const pill = $('#new-pill');
   pill.textContent = `↑ 新しい動画 ${n.toLocaleString()} 本`;
-  pill.style.top = `${Math.round(document.querySelector('#view-home header').getBoundingClientRect().bottom) + 8}px`;
+  pill.style.setProperty('--head', `${document.querySelector('#view-home header').offsetHeight}px`); // 位置は css がヘッダーの出し入れに合わせる
   pill.classList.remove('hidden');
 }
 
